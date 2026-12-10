@@ -509,9 +509,6 @@ void CCP_MainApp::AfterMainCreate()
 	StartCopyThread();
 	StartStopServerThread();
 
-#ifdef UNICODE
-	m_Addins.LoadAll();
-#endif
 	
 	m_bAppRunning = true;
 }

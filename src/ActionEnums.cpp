@@ -305,9 +305,6 @@ CString ActionEnums::EnumDescription(ActionEnumValues value)
 	case MOVE_CLIP_LAST:
 		val = "Move Clip Last";
 		break;
-	case PASTE_SCRIPT:
-		val = "Paste Script";
-		break;
 	case PASTE_DONT_MOVE_CLIP:
 		val = "Paste, Don't Change Clip Order";
 		break;
@@ -581,8 +578,6 @@ bool ActionEnums::UserConfigurable(ActionEnumValues value)
 	case ActionEnums::TOGGLEFILELOGGING:
 	case ActionEnums::TOGGLEOUTPUTDEBUGSTRING:
 	case ActionEnums::HOMELIST:
-	case ActionEnums::PASTE_SCRIPT:
-		return false;
 	}
 
 	return true;

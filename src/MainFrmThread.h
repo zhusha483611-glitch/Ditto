@@ -1,7 +1,6 @@
 #pragma once
 #include "EventThread.h"
 #include "Clip.h"
-#include "AutoSendToClientThread.h"
 #include <afxmt.h>
 
 class CMainFrmThread : public CEventThread
@@ -40,5 +39,4 @@ protected:
 	CCriticalSection m_cs;
 	CClipList m_saveClips;
 	CClipList m_saveRemoteClips;
-	CAutoSendToClientThread m_sendToClientThread;
 };
