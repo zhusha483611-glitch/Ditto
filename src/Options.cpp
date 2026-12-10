@@ -2336,6 +2336,748 @@ CString	CGetSetOptions::GetDiffApp()
 	return GetProfileString(_T("DiffApp"), _T(""));
 }
 
+CString	CGetSetOptions::GetTranslateUrl()
+{
+	return GetProfileString(_T("TranslateUrl"), _T("https://translate.google.com/?text=%s"));
+}
+
+CString	CGetSetOptions::GetWebSearchUrl()
+{
+	CString default = _T("https://www.google.com/search?q=%s");
+	CString val = GetProfileString(_T("WebSearchUrl"), default);
+
+	if (val == _T(""))
+	{
+		val = default;
+	}
+
+	return val;
+}
+
+void CGetSetOptions::SetWebSearchUrl(CString val)
+{
+	SetProfileString(_T("WebSearchUrl"), val);
+}
+
+void CGetSetOptions::SetNetworkReadTimeoutMS(int val)
+{
+	SetProfileLong(_T("NetworkReadTimeoutMS"), val);
+}
+
+int CGetSetOptions::GetNetworkReadTimeoutMS()
+{
+	return GetProfileLong(_T("NetworkReadTimeoutMS"), 30000);
+}
+
+void CGetSetOptions::SetRequestFilesUsingIP(int val)
+{
+	SetProfileLong(_T("RequestFilesUsingIP"), val);
+}
+
+int CGetSetOptions::GetRequestFilesUsingIP()
+{
+	return GetProfileLong(_T("RequestFilesUsingIP"), 0);
+}
+
+int CGetSetOptions::ReadRandomFileInterval()
+{
+	return GetProfileLong(_T("ReadRandomFileInterval"), 60);
+}
+
+int CGetSetOptions::ReadRandomFileIdleMin()
+{
+	return GetProfileLong(_T("ReadRandomFileIdleMin"), 30);
+}
+
+BOOL CGetSetOptions::GetShowGroupsInMainList()
+{
+	return GetProfileLong(_T("ShowGroupsInMainList"), 0);
+}
+
+void CGetSetOptions::SetShowGroupsInMainList(BOOL val)
+{
+	SetProfileLong(_T("ShowGroupsInMainList"), val);
+}
+
+BOOL CGetSetOptions::GetShowSidebar()
+{
+	return GetProfileLong(_T("ShowSidebar"), 0);
+}
+
+void CGetSetOptions::SetShowSidebar(BOOL val)
+{
+	SetProfileLong(_T("ShowSidebar"), val);
+}
+
+void CGetSetOptions::SetGroupDoubleClickTimeMS(int val)
+{
+	SetProfileLong(_T("GroupDoubleClickTimeMS"), val);
+}
+
+int CGetSetOptions::GetGroupDoubleClickTimeMS()
+{
+	return GetProfileLong(_T("GroupDoubleClickTimeMS"), 500);
+}
+
+void CGetSetOptions::SetSaveToGroupTimeoutMS(int val)
+{
+	SetProfileLong(_T("SaveToGroupTimeoutMS"), val);
+}
+
+int CGetSetOptions::GetSaveToGroupTimeoutMS()
+{
+	return GetProfileLong(_T("SaveToGroupTimeoutMS"), 1000);
+}
+
+void CGetSetOptions::SetCopyReasonTimeoutMS(int val)
+{
+	SetProfileLong(_T("CopyReasonTimeoutMS"), val);
+}
+
+int CGetSetOptions::GetCopyReasonTimeoutMS()
+{
+	return GetProfileLong(_T("CopyReasonTimeoutMS"), 1000);
+}
+
+void CGetSetOptions::SetWindowsResumeDelayReOpenDbMS(int val)
+{
+	SetProfileLong(_T("WindowsResumeDelayReOpenDbMS"), val);
+}
+
+int CGetSetOptions::GetWindowsResumeDelayReOpenDbMS()
+{
+	return GetProfileLong(_T("WindowsResumeDelayReOpenDbMS"), 2000);
+}
+
+BOOL CGetSetOptions::GetShowMsgWndOnCopyToGroup()
+{
+	return GetProfileLong("ShowMsgWndOnCopyToGroup", TRUE);
+}
+
+void CGetSetOptions::SetShowMsgWndOnCopyToGroup(BOOL val)
+{
+	SetProfileLong("ShowMsgWndOnCopyToGroup", val);
+}
+
+int CGetSetOptions::GetActionShortCutA(DWORD action, int pos, CString refData)
+{
+	CString actionText;
+	if (refData != _T(""))
+	{
+		actionText.Format(_T("QP_ShortCut_%d_%s_%d_A"), action, refData, pos);
+	}
+	else
+	{
+		actionText.Format(_T("QP_ShortCut_%d_%d_A"), action, pos);
+	}
+	int ret = GetProfileLong(actionText, -1);
+	if (ret == -1)
+	{
+		ret = ActionEnums::GetDefaultShortCutKeyA((ActionEnums::ActionEnumValues)action, pos);
+	}
+
+	return ret;
+}
+
+void CGetSetOptions::SetActionShortCutA(int action, DWORD shortcut, int pos, CString refData)
+{
+	CString actionText;
+	if (refData != _T(""))
+	{
+		actionText.Format(_T("QP_ShortCut_%d_%s_%d_A"), action, refData, pos);
+	}
+	else
+	{
+		actionText.Format(_T("QP_ShortCut_%d_%d_A"), action, pos);
+	}
+	SetProfileLong(actionText, shortcut);
+}
+
+int CGetSetOptions::GetActionShortCutB(DWORD action, int pos, CString refData)
+{
+	CString actionText;
+	if (refData != _T(""))
+	{
+		actionText.Format(_T("QP_ShortCut_%d_%s_%d_B"), action, refData, pos);
+	}
+	else
+	{
+		actionText.Format(_T("QP_ShortCut_%d_%d_B"), action, pos);
+	}
+	int ret = GetProfileLong(actionText, -1);
+	if (ret == -1)
+	{
+		ret = ActionEnums::GetDefaultShortCutKeyB((ActionEnums::ActionEnumValues)action, pos);
+	}
+
+	return ret;
+}
+
+void CGetSetOptions::SetActionShortCutB(int action, DWORD shortcut, int pos, CString refData)
+{
+	CString actionText;
+	if (refData != _T(""))
+	{
+		actionText.Format(_T("QP_ShortCut_%d_%s_%d_B"), action, refData, pos);
+	}
+	else
+	{
+		actionText.Format(_T("QP_ShortCut_%d_%d_B"), action, pos);
+	}
+	SetProfileLong(actionText, shortcut);
+}
+
+BOOL CGetSetOptions::GetShowAlwaysOnTopWarning()
+{
+	return GetProfileLong(_T("ShowAlwaysOnTopWarning"), TRUE);
+}
+
+void CGetSetOptions::SetShowAlwaysOnTopWarning(BOOL show)
+{
+	m_bShowAlwaysOnTopWarning = show;
+	SetProfileLong(_T("ShowAlwaysOnTopWarning"), show);
+}
+
+BOOL CGetSetOptions::GetUseIPFromAccept()
+{
+	return GetProfileLong(_T("UseIPFromAccept"), TRUE);
+}
+
+void CGetSetOptions::SetUseIPFromAccept(BOOL useAccept)
+{
+	SetProfileLong(_T("UseIPFromAccept"), useAccept);
+}
+
+int CGetSetOptions::GetDragId()
+{
+	return GetProfileLong(_T("DragId"), 1);
+}
+
+void CGetSetOptions::SetDragId(int id)
+{
+	SetProfileLong(_T("DragId"), id);
+}
+
+BOOL CGetSetOptions::GetShowIfClipWasPasted()
+{
+	return GetProfileLong(_T("ShowIfClipWasPasted"), TRUE);
+}
+
+void CGetSetOptions::SetShowIfClipWasPasted(BOOL val)
+{
+	SetProfileLong(_T("ShowIfClipWasPasted"), val);
+}
+
+int CGetSetOptions::GetLastGroupToggle()
+{
+	return GetProfileLong(_T("LastGroupToggle"), -2);
+}
+
+void CGetSetOptions::SetLastGroupToggle(int val)
+{
+	SetProfileLong(_T("LastGroupToggle"), val);
+}
+
+BOOL CGetSetOptions::GetMouseClickHidesDescription()
+{
+	return GetProfileLong(_T("MouseClickHidesDescription"), TRUE);
+}
+
+void CGetSetOptions::SetMouseClickHidesDescription(int val)
+{
+	SetProfileLong(_T("MouseClickHidesDescription"), val);
+}
+
+BOOL CGetSetOptions::GetWrapDescriptionText()
+{
+	return GetProfileLong(_T("WrapDescriptionText"), FALSE);
+}
+
+void CGetSetOptions::SetWrapDescriptionText(int val)
+{
+	SetProfileLong(_T("WrapDescriptionText"), val);
+}
+
+BOOL CGetSetOptions::GetUseUISelectedGroupForLastTenCopies()
+{
+	return GetProfileLong(_T("UseUISelectedGroupForLastTenCopies"), FALSE);
+}
+
+void CGetSetOptions::SetUseUISelectedGroupForLastTenCopies(int val)
+{
+	SetProfileLong(_T("UseUISelectedGroupForLastTenCopies"), val);
+}
+
+
+int CGetSetOptions::GetDelayRenderLockout()
+{
+	return GetProfileLong(_T("DelayRenderLockout"), 1000);
+}
+
+void CGetSetOptions::SetDelayRenderLockout(int val)
+{
+	SetProfileLong(_T("DelayRenderLockout"), val);
+}
+
+BOOL CGetSetOptions::GetAdjustClipsForCRC()
+{
+	return GetProfileLong(_T("AdjustClipsForCRC"), TRUE);
+}
+
+void CGetSetOptions::SetAdjustClipsForCRC(int val)
+{
+	SetProfileLong(_T("AdjustClipsForCRC"), val);
+}
+
+BOOL CGetSetOptions::GetCheckMd5OnFileTransfers()
+{
+	return GetProfileLong(_T("CheckMd5OnFileTransfers"), TRUE);
+}
+
+void CGetSetOptions::SetCheckMd5OnFileTransfers(int val)
+{
+	SetProfileLong(_T("CheckMd5OnFileTransfers"), val);
+}
+
+int CGetSetOptions::GetBalloonTimeout()
+{
+	return GetProfileLong(_T("BalloonTimeout"), 2500);
+}
+
+void CGetSetOptions::SetBalloonTimeout(int val)
+{
+	SetProfileLong(_T("BalloonTimeout"), val);
+}
+
+void CGetSetOptions::SetCustomSendToList(CString val)
+{
+	SetProfileString(_T("CustomSendToList2"), val);
+}
+
+CString	CGetSetOptions::GetCustomSendToList()
+{
+	return GetProfileString("CustomSendToList2", "");
+}
+
+int CGetSetOptions::GetMaxFileContentsSize()
+{
+	return GetProfileLong(_T("MaxFileContentsSize"), 64000000);
+}
+
+void CGetSetOptions::SetMaxFileContentsSize(int val)
+{
+	SetProfileLong(_T("MaxFileContentsSize"), val);
+}
+
+int CGetSetOptions::GetErrorMsgPopupTimeout()
+{
+	return GetProfileLong(_T("ErrorMsgPopupTimeout"), 3500);
+}
+
+void CGetSetOptions::SetErrorMsgPopupTimeout(int val)
+{
+	SetProfileLong(_T("ErrorMsgPopupTimeout"), val);
+}
+
+void CGetSetOptions::SetRegexFilter(CString val, int pos)
+{
+	CString cs;
+	cs.Format(_T("RegexFilter_%d"), pos);
+
+	m_regexHelper.SetRegEx(pos, std::wstring(val));
+
+	SetProfileString(cs, val);
+}
+
+CString	CGetSetOptions::GetRegexFilter(int pos)
+{
+	CString cs;
+	cs.Format(_T("RegexFilter_%d"), pos);
+	return GetProfileString(cs, "");
+}
+
+void CGetSetOptions::SetRegexFilterByProcessName(CString val, int pos)
+{
+	CString cs;
+	cs.Format(_T("RegexFilterByProcessName_%d"), pos);
+
+	m_regexHelper.SetProcessFilter(pos, val);
+
+	SetProfileString(cs, val);
+}
+
+CString	CGetSetOptions::GetRegexFilterByProcessName(int pos)
+{
+	CString cs;
+	cs.Format(_T("RegexFilterByProcessName_%d"), pos);
+	return GetProfileString(cs, "");
+}
+
+BOOL CGetSetOptions::GetOpenToGroupByActiveExe()
+{
+	return GetProfileLong(_T("OpenToGroupByActiveExe"), FALSE);
+}
+
+void CGetSetOptions::SetOpenToGroupByActiveExe(int val)
+{
+	SetProfileLong(_T("OpenToGroupByActiveExe"), val);
+}
+
+BOOL CGetSetOptions::GetShowStartupMessage()
+{
+	return GetProfileLong(_T("ShowStartupMessage"), TRUE);
+}
+
+void CGetSetOptions::SetShowStartupMessage(int val)
+{
+	SetProfileLong(_T("ShowStartupMessage"), val);
+}
+
+long CGetSetOptions::GetToolTipTimeout()
+{
+	return GetProfileLong("ToolTipTimeout", -1);
+}
+
+void CGetSetOptions::SetToolTipTimeout(long val)
+{
+	m_tooltipTimeout = val;
+	SetProfileLong("ToolTipTimeout", val);
+}
+
+CString CGetSetOptions::GetPastSearchXml()
+{
+	//max this out at 1000, this should be more than the allowed length in SymbolEdit.cpp
+	//had reports of this being really large and causing memory issues, this will prevent us from this
+	return GetProfileString("PastSearchXml", "", "", 1000);
+}
+
+void CGetSetOptions::SetPastSearchXml(CString val)
+{
+	SetProfileString(_T("PastSearchXml"), val);
+}
+
+BOOL CGetSetOptions::GetShowMsgWhenReceivingManualSentClip()
+{
+	return GetProfileLong("ShowMsgWhenReceivingManualSentClip", TRUE);
+}
+
+void CGetSetOptions::SetShowMsgWhenReceivingManualSentClip(BOOL val)
+{
+	SetProfileLong("ShowMsgWhenReceivingManualSentClip", val);
+}
+
+
+BOOL CGetSetOptions::GetCleanRTFBeforeDrawing()
+{
+	return GetProfileLong("CleanRTFBeforeDrawing", TRUE);
+}
+
+void CGetSetOptions::SetCleanRTFBeforeDrawing(BOOL val)
+{
+	m_cleanRTFBeforeDrawing = true;
+	SetProfileLong("CleanRTFBeforeDrawing", val);
+}
+
+BOOL CGetSetOptions::GetDisableExpireClipsConfig()
+{
+	return GetProfileLong("DisableExpireClipsConfig", FALSE);
+}
+
+void CGetSetOptions::SetDisableExpireClipsConfig(BOOL val)
+{
+	SetProfileLong("DisableExpireClipsConfig", val);
+}
+
+BOOL CGetSetOptions::GetRevertToTopLevelGroup()
+{
+	return GetProfileLong("RevertToTopLevelGroup", FALSE);
+}
+
+void CGetSetOptions::SetRevertToTopLevelGroup(BOOL val)
+{
+	SetProfileLong("RevertToTopLevelGroup", val);
+}
+
+BOOL CGetSetOptions::GetUpdateClipOrderOnCtrlC()
+{
+	return GetProfileLong("UpdateClipOrderOnCtrlC", FALSE);
+}
+
+void CGetSetOptions::SetUpdateClipOrderOnCtrlC(BOOL val)
+{
+	SetProfileLong("UpdateClipOrderOnCtrlC", val);
+}
+
+int CGetSetOptions::GetMaxToolTipLines()
+{
+	return GetProfileLong("MaxToolTipLines", 30);
+}
+
+void CGetSetOptions::SetMaxToolTipLines(int val)
+{
+	SetProfileLong("MaxToolTipLines", val);
+}
+
+int CGetSetOptions::GetMaxToolTipCharacters()
+{
+	return GetProfileLong("MaxToolTipCharacters", 1000);
+}
+
+void CGetSetOptions::SetMaxToolTipCharacters(int val)
+{
+	SetProfileLong("MaxToolTipCharacters", val);
+}
+
+int CGetSetOptions::GetDoubleKeyStrokeTimeout()
+{
+	return GetProfileLong("DoubleKeyStrokeTimeout", 350);
+}
+
+void CGetSetOptions::SetDoubleKeyStrokeTimeout(int val)
+{
+	m_doubleKeyStrokeTimeout = val;
+	SetProfileLong("DoubleKeyStrokeTimeout", val);
+}
+
+int CGetSetOptions::GetFirstTenHotKeysStart()
+{
+	return GetProfileLong("FirstTenHotKeysStart", 1);
+}
+
+void CGetSetOptions::SetFirstTenHotKeysStart(int val)
+{
+	m_firstTenHotKeysStart = val;
+	SetProfileLong("FirstTenHotKeysStart", val);
+}
+
+int CGetSetOptions::GetFirstTenHotKeysFontSize()
+{
+	return GetProfileLong("FirstTenHotKeysFontSize", 5);
+}
+
+void CGetSetOptions::SetFirstTenHotKeysFontSize(int val)
+{
+	m_firstTenHotKeysFontSize = val;
+	SetProfileLong("FirstTenHotKeysFontSize", val);
+}
+
+BOOL CGetSetOptions::GetAddCFHDROP_OnDrag()
+{
+	return GetProfileLong(_T("AddCFHDROP_OnDrag"), TRUE);
+}
+
+void CGetSetOptions::SetAddCFHDROP_OnDrag(BOOL val)
+{
+	SetProfileLong(_T("AddCFHDROP_OnDrag"), val);
+}
+
+int CGetSetOptions::GetCopyAndSveDelay()
+{
+	return GetProfileLong("CopyAndSveDelay", 1000);
+}
+
+void CGetSetOptions::SetCopyAndSveDelay(int val)
+{
+	SetProfileLong("CopyAndSveDelay", val);
+}
+
+int CGetSetOptions::GetEditorDefaultFontSize()
+{
+	return GetProfileLong("EditorDefaultFontSize", 14);
+}
+
+void CGetSetOptions::SetEditorDefaultFontSize(int val)
+{
+	SetProfileLong("EditorDefaultFontSize", val);
+}
+
+BOOL CGetSetOptions::GetMoveSelectionOnOpenHotkey()
+{
+	return GetProfileLong("MoveSelectionOnOpenHotkey", TRUE);
+}
+
+void CGetSetOptions::SetMoveSelectionOnOpenHotkey(BOOL val)
+{
+	m_moveSelectionOnOpenHotkey = val;
+	SetProfileLong("MoveSelectionOnOpenHotkey", val);
+}
+
+BOOL CGetSetOptions::GetAllowBackToBackDuplicates()
+{
+	return GetProfileLong("AllowBackToBackDuplicates", FALSE);
+}
+
+void CGetSetOptions::SetAllowBackToBackDuplicates(BOOL val)
+{
+	m_allowBackToBackDuplicates = val;
+	SetProfileLong("AllowBackToBackDuplicates", val);
+}
+
+BOOL CGetSetOptions::GetMaintainSearchView()
+{
+	return GetProfileLong("MaintainSearchView", FALSE);
+}
+
+void CGetSetOptions::SetMaintainSearchView(BOOL val)
+{
+	m_maintainSearchView = val;
+	SetProfileLong("MaintainSearchView", val);
+}
+
+CString CGetSetOptions::GetNetworkBindIPAddress()
+{
+	return GetProfileString("NetworkBindIPAddress", "*");
+}
+
+void CGetSetOptions::SetNetworkBindIPAddress(CString val)
+{
+	SetProfileString("NetworkBindIPAddress", val);
+}
+
+CString CGetSetOptions::GetTempDragFileName()
+{
+	auto diff = CTime::GetCurrentTime() - m_tempDragFileNameSetTime;
+	if (diff.GetTotalSeconds() < 60 * 2)
+	{
+		return m_tempDragFileName;
+	}
+
+	return _T("");
+}
+
+void CGetSetOptions::SetTempDragFileName(CString val)
+{
+	m_tempDragFileName = val;
+	m_tempDragFileNameSetTime = CTime::GetCurrentTime();
+}
+
+BOOL CGetSetOptions::GetRefreshViewAfterPasting()
+{
+	return GetProfileLong("RefreshViewAfterPasting", FALSE);
+}
+
+void CGetSetOptions::SetRefreshViewAfterPasting(BOOL val)
+{
+	m_refreshViewAfterPasting = val;
+	SetProfileLong("RefreshViewAfterPasting", val);
+}
+
+
+CString CGetSetOptions::GetSlugifySeparator()
+{
+	return GetProfileString("SlugifySeparator", _T("-"));
+}
+
+void CGetSetOptions::SetSlugifySeparator(CString val)
+{
+	SetProfileString("SlugifySeparator", val);
+}
+
+BOOL CGetSetOptions::GetSupportAllTypes()
+{
+	return GetProfileLong("SupportAllTypes", FALSE);
+}
+
+void CGetSetOptions::SetSupportAllTypes(BOOL val)
+{
+	m_refreshViewAfterPasting = val;
+	SetProfileLong("SupportAllTypes", val);
+}
+
+CString CGetSetOptions::GetIgnoreAnnoyingCFDIB(BOOL useCache)
+{
+	if (useCache)
+		return m_ignoreAnnoyingCFDIB;
+	else
+		return GetProfileString("IgnoreAnnoyingCFDIB", _T(""));
+}
+
+void CGetSetOptions::SetIgnoreAnnoyingCFDIB(CString val)
+{
+	m_ignoreAnnoyingCFDIB = val;
+	SetProfileString("IgnoreAnnoyingCFDIB", val);
+}
+
+set<CString> CGetSetOptions::GetIgnoreAnnoyingCFDIBSet(BOOL useCache)
+{
+	CString rawString = CGetSetOptions::GetIgnoreAnnoyingCFDIB(useCache);
+	set<CString> processSet;
+	CTokenizer token(rawString, _T(";"));
+	CString process;
+	while (token.Next(process))
+	{
+		if (process == "")
+			continue;
+		processSet.insert(process.MakeLower());
+	}
+
+	return processSet;
+}
+
+BOOL CGetSetOptions::GetRegexCaseInsensitive()
+{
+	return GetProfileLong("RegexCaseInsensitive", TRUE);
+}
+
+void CGetSetOptions::SetRegexCaseInsensitive(BOOL val)
+{
+	SetProfileLong("RegexCaseInsensitive", val);
+}
+
+void CGetSetOptions::SetDrawCopiedColorCode(long bDraw)
+{
+	SetProfileLong("DrawCopiedColorCode", bDraw);
+	m_bDrawCopiedColorCode = bDraw;
+}
+
+BOOL CGetSetOptions::GetDrawCopiedColorCode()
+{
+	BOOL drawCopiedColorCode = TRUE;
+	return GetProfileLong("DrawCopiedColorCode", drawCopiedColorCode);
+}
+
+void CGetSetOptions::SetCenterWindowBelowCursorOrCaret(BOOL center)
+{
+	SetProfileLong("CenterWindowBelowCursorOrCaret", center);
+	m_centerWindowBelowCursorOrCaret = center;
+}
+
+BOOL CGetSetOptions::GetCenterWindowBelowCursorOrCaret()
+{
+	BOOL centerWindowBelowCursorOrCaret = FALSE;
+	return GetProfileLong("CenterWindowBelowCursorOrCaret", centerWindowBelowCursorOrCaret);
+}
+
+BOOL CGetSetOptions::SetTextEditorPath(CString path)
+{
+	return SetProfileString("TextEditorPath", path);
+}
+
+CString CGetSetOptions::GetTextEditorPath()
+{
+	return GetProfileString("TextEditorPath", _T(""));
+}
+
+BOOL CGetSetOptions::SetImageEditorPath(CString path)
+{
+	return SetProfileString("ImageEditorPath", path);
+}
+
+CString CGetSetOptions::GetImageEditorPath()
+{
+	return GetProfileString("ImageEditorPath", _T(""));
+}
+
+BOOL CGetSetOptions::SetRTFEditorPath(CString path)
+{
+	return SetProfileString("RTFEditorPath", path);
+}
+
+CString CGetSetOptions::GetRTFEditorPath()
+{
+	return GetProfileString("RTFEditorPath", _T(""));
+}
+
 void CGetSetOptions::SetAppendRemoveComputerNameAndIPToDescription(BOOL val)
 {
 	SetProfileLong("AppendRemoveComputerNameAndIPToDescription", val);	
