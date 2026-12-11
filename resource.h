@@ -619,6 +619,7 @@
 #define IDC_CHECK_SAVE                  2151
 #define IDC_STATIC_FRIEND_DESC          2152
 #define IDC_EDIT_NAME                   2153
+#define IDC_STATIC_DESC                 2126
 #define IDC_STATIC_ACTIVE               2164
 #define IDC_MFCLINK1                    2165
 #define IDC_MFCLINK_ENV_VAR             2165
