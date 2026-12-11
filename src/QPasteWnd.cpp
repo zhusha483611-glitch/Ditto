@@ -29,9 +29,7 @@
 #include <algorithm>
 #include <map>
 #include <signal.h>
-#include "CreateQRCodeImage.h"
 #include "ListLayoutMath.h"
-#include "QRCodeViewer.h"
 #include <tinyxml2.h>
 #include "XmlFileLoad.h"
 
@@ -165,7 +163,6 @@ BEGIN_MESSAGE_MAP(CQPasteWnd, CWndEx)
 	ON_COMMAND(ID_MENU_SENTTO_FRIEND_TWELVE, OnMenuSenttoFriendTwelve)
 	ON_COMMAND(ID_MENU_SENTTO_FRIEND_TWO, OnMenuSenttoFriendTwo)
 	ON_COMMAND(ID_MENU_SENTTO_FRIENDONE, OnMenuSenttoFriendone)
-	ON_COMMAND(ID_MENU_SENTTO_PROMPTFORIP, OnMenuSenttoPromptforip)
 	ON_COMMAND(ID_MENU_GROUPS_MOVETOGROUP, OnMenuGroupsMovetogroup)
 	ON_COMMAND(ID_MENU_PASTEPLAINTEXTONLY, OnMenuPasteplaintextonly)
 	ON_COMMAND(ID_MENU_HELP, OnMenuHelp)
@@ -232,7 +229,6 @@ BEGIN_MESSAGE_MAP(CQPasteWnd, CWndEx)
 	ON_UPDATE_COMMAND_UI(ID_MENU_EDITITEM, OnUpdateMenuEdititem)
 	ON_UPDATE_COMMAND_UI(ID_MENU_NEWCLIP, OnUpdateMenuNewclip)
 	ON_WM_CTLCOLOR_REFLECT()
-	ON_COMMAND_RANGE(3000, 4000, OnAddinSelect)
 	ON_MESSAGE(NM_ALL_SELECTED, OnSelectAll)
 	ON_MESSAGE(NM_SHOW_HIDE_SCROLLBARS, OnShowHideScrollBar)
 	ON_MESSAGE(NM_UPDATE_SCROLLBAR, OnUpdateScrollBar)
@@ -247,7 +243,6 @@ BEGIN_MESSAGE_MAP(CQPasteWnd, CWndEx)
 	ON_COMMAND(ID_MENU_CONTAINSTEXTSEARCHONLY, OnMenuSimpleTextSearch)
 
 	ON_COMMAND(ID_QUICKOPTIONS_SHOWINTASKBAR, &CQPasteWnd::OnQuickoptionsShowintaskbar)
-	ON_COMMAND(ID_MENU_VIEWASQRCODE, &CQPasteWnd::OnMenuViewasqrcode)
 	ON_COMMAND(ID_EXPORT_EXPORTTOTEXTFILE, &CQPasteWnd::OnExportExporttotextfile)
 	ON_COMMAND(ID_COMPARE_COMPARE, &CQPasteWnd::OnCompareCompare)
 	ON_COMMAND(ID_COMPARE_SELECTLEFTCOMPARE, &CQPasteWnd::OnCompareSelectleftcompare)
@@ -328,7 +323,6 @@ BEGIN_MESSAGE_MAP(CQPasteWnd, CWndEx)
 	ON_UPDATE_COMMAND_UI(ID_IMPORT_IMPORTCOPIEDFILE, &CQPasteWnd::OnUpdateImportImportcopiedfile)
 	ON_UPDATE_COMMAND_UI(32775, &CQPasteWnd::OnUpdate32775)
 	ON_COMMAND_RANGE(CustomFriendStartId, (CustomFriendStartId + MaxCustomFriends + 1), OnCustomSendToFriend)
-	ON_COMMAND_RANGE(ChaiScriptMenuStartId, (ChaiScriptMenuStartId + MaxChaiScripts + 1), OnChaiScriptPaste)
 	ON_MESSAGE(WM_DPICHANGED, OnDpiChanged)
 	ON_COMMAND(ID_CLIPORDER_MOVETOLAST, &CQPasteWnd::OnCliporderMovetolast)
 	ON_UPDATE_COMMAND_UI(ID_CLIPORDER_MOVETOLAST, &CQPasteWnd::OnUpdateCliporderMovetolast)
@@ -667,19 +661,6 @@ void CQPasteWnd::LoadShortcuts()
 						}
 					}
 				}
-			}
-		}
-	}
-
-	for (auto& element : CGetSetOptions::m_pasteScripts.m_list)
-	{
-		for (int i = 0; i < 10; i++)
-		{
-			int a = CGetSetOptions::GetActionShortCutA(ActionEnums::PASTE_SCRIPT, i, element.m_guid);
-			if (a > 0)
-			{
-				int b = CGetSetOptions::GetActionShortCutB(ActionEnums::PASTE_SCRIPT, i, element.m_guid);
-				m_actions.AddAccel(ActionEnums::PASTE_SCRIPT, a, b, element.m_guid);
 			}
 		}
 	}
@@ -1763,17 +1744,8 @@ void CQPasteWnd::ShowRightClickMenu()
 			pp.y = rc.bottom;
 		}
 
-		theApp.m_Addins.AddPrePasteAddinsToMenu(cmSubMenu);
 
 		SetFriendChecks(cmSubMenu);
-
-		CString specialPaste("Special Paste");
-		int nPos = -1;
-		CMenu* sendToMenu = CMultiLanguage::GetMenuPos(cmSubMenu, specialPaste, nPos, TRUE);
-		if (sendToMenu != NULL)
-		{
-			CGetSetOptions::m_pasteScripts.AddToMenu(sendToMenu, &m_actions);
-		}
 
 		AddShowStarredClipsMenuItem(cmSubMenu);
 
@@ -2598,12 +2570,6 @@ void CQPasteWnd::OnMenuSenttoFriendone()
 	SendToFriendbyPos(0, _T(""));
 }
 
-void CQPasteWnd::OnMenuSenttoPromptforip()
-{
-	// TODO: Add your command handler code here
-
-}
-
 void CQPasteWnd::OnMenuGroupsMovetogroup()
 {
 	this->DoAction(ActionEnums::MOVE_CLIP_TO_GROUP);
@@ -3392,9 +3358,6 @@ bool CQPasteWnd::DoAction(CAccel a)
 	case ActionEnums::EXPORT_TO_TEXT_FILE:
 		ret = DoExportToTextFile();
 		break;
-	case ActionEnums::EXPORT_TO_QR_CODE:
-		ret = DoExportToQRCode();
-		break;
 	case ActionEnums::EXPORT_TO_GOOGLE_TRANSLATE:
 		ret = DoExportToGoogleTranslate();
 		break;
@@ -3608,9 +3571,6 @@ bool CQPasteWnd::DoAction(CAccel a)
 	case ActionEnums::TOGGLE_SEARCH_METHOD:
 		ret = DoActionToggleSearchMethod();
 		break;
-	case ActionEnums::PASTE_SCRIPT:
-		ret = DoActionPasteScript(a.RefData);
-		break;
 	case ActionEnums::PASTE_DONT_MOVE_CLIP:
 		ret = DoActionPasteDontMoveClip();
 		break;
@@ -3756,15 +3716,6 @@ bool CQPasteWnd::DoActionPastePosixifyPaths()
 {
 	CSpecialPasteOptions pasteOptions;
 	pasteOptions.m_PosixifyPaths = true;
-	OpenSelection(pasteOptions);
-
-	return true;
-}
-
-bool CQPasteWnd::DoActionPasteScript(CString scriptGuid)
-{
-	CSpecialPasteOptions pasteOptions;
-	pasteOptions.m_pasteScriptGuid = scriptGuid;
 	OpenSelection(pasteOptions);
 
 	return true;
@@ -4615,69 +4566,6 @@ bool CQPasteWnd::DoExportToTextFile()
 	}
 
 	m_bHideWnd = true;
-
-	return ret;
-}
-
-bool CQPasteWnd::DoExportToQRCode()
-{
-	bool ret = false;
-
-	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
-
-	if (IDs.GetCount() > 0)
-	{
-		int id = IDs[0];
-		CClip clip;
-		if (clip.LoadMainTable(id))
-		{
-			if (clip.LoadFormats(id, true))
-			{
-				CString clipText = clip.GetUnicodeTextFormat();
-
-				CString qrCodeUrl = CGetSetOptions::GetQRCodeUrl();
-				if (qrCodeUrl != "")
-				{
-					CString clipTextUrlEncoded = InternetEncode(clipText);
-
-					CString url = StrF(_T("%s%s"), qrCodeUrl, clipTextUrlEncoded);
-
-					Log(StrF(_T("Opening qr code url: %s"), url));
-
-					if (!CGetSetOptions::m_bShowPersistent)
-					{
-						HideQPasteWindow(false, false);
-					}
-					else if (CGetSetOptions::GetAutoHide())
-					{
-						MinMaxWindow(FORCE_MIN);
-					}
-
-					CHyperLink::GotoURL(url, SW_SHOW);
-				}
-				else
-				{
-					CCreateQRCodeImage p;
-					int imageSize = 0;
-					unsigned char* bitmapData = p.CreateImage(clipText, imageSize);
-
-					if (bitmapData != NULL)
-					{
-						QRCodeViewer* viewer = new QRCodeViewer();
-
-						LOGFONT lf;
-						CGetSetOptions::GetFont(lf);
-
-						viewer->CreateEx(this, bitmapData, imageSize, clip.Description(), m_lstHeader.GetRowHeight(), lf);
-						viewer->ShowWindow(SW_SHOW);
-
-						ret = true;
-					}
-				}
-			}
-		}
-	}
 
 	return ret;
 }
@@ -6906,31 +6794,6 @@ void CQPasteWnd::OnTimer(UINT_PTR nIDEvent)
 	CWndEx::OnTimer(nIDEvent);
 }
 
-void CQPasteWnd::OnAddinSelect(UINT idIn)
-{
-	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
-
-	if (IDs.GetCount() > 0)
-	{
-		int id = IDs[0];
-		CClip clip;
-		if (clip.LoadMainTable(id))
-		{
-			if (clip.LoadFormats(id, false))
-			{
-				bool bCont = theApp.m_Addins.CallPrePasteFunction(idIn, &clip);
-				if (bCont)
-				{
-					CSpecialPasteOptions pasteOptions;
-					pasteOptions.m_pPasteFormats = &clip.m_Formats;
-					OpenID(-1, pasteOptions);
-				}
-			}
-		}
-	}
-}
-
 LRESULT CQPasteWnd::OnSelectAll(WPARAM wParam, LPARAM lParam)
 {
 	BOOL ret = FALSE;
@@ -7002,10 +6865,6 @@ BOOL CQPasteWnd::OnEraseBkgnd(CDC* pDC)
 	pDC->SelectObject(pOld);    // restore old brush
 	return bRes;                       // CDialog::OnEraseBkgnd(pDC);
 
-	//return TRUE;
-	// TODO: Add your message handler code here and/or call default
-
-	//return CWndEx::OnEraseBkgnd(pDC);
 }
 
 void CQPasteWnd::OnQuickoptionsShowintaskbar()
@@ -7013,11 +6872,6 @@ void CQPasteWnd::OnQuickoptionsShowintaskbar()
 	DoAction(ActionEnums::SHOW_IN_TASKBAR);
 }
 
-
-void CQPasteWnd::OnMenuViewasqrcode()
-{
-	DoAction(ActionEnums::EXPORT_TO_QR_CODE);
-}
 
 void CQPasteWnd::OnExportExporttotextfile()
 {
@@ -7949,19 +7803,6 @@ void CQPasteWnd::OnCustomSendToFriend(UINT idIn)
 	else if (ip_name != _T(""))
 	{
 		SendToFriendbyPos(0, ip_name);
-	}
-}
-
-void CQPasteWnd::OnChaiScriptPaste(UINT idIn)
-{
-	CSpecialPasteOptions pasteOptions;
-	UINT index = idIn - ChaiScriptMenuStartId;
-
-	if (index >= 0 &&
-		index < CGetSetOptions::m_pasteScripts.m_list.size())
-	{
-		pasteOptions.m_pasteScriptGuid = CGetSetOptions::m_pasteScripts.m_list[index].m_guid;
-		OpenSelection(pasteOptions);
 	}
 }
 

@@ -104,7 +104,7 @@ public:
 		TOGGLE_DESCRIPTION_WORD_WRAP,
 		APPLY_LAST_SEARCH,
 		TOGGLE_SEARCH_METHOD,
-		PASTE_SCRIPT,
+		PASTE_SCRIPT, // Retired; keep this slot to preserve persisted shortcut IDs.
 		MOVE_CLIP_LAST,
 		PASTE_DONT_MOVE_CLIP,
 		PASTE_TRIM_WHITE_SPACE,		

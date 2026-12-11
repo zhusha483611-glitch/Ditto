@@ -226,7 +226,6 @@ void CDeleteClipData::CloseDescriptionWindow()
 void CDeleteClipData::OnSize(UINT nType, int cx, int cy)
 {
 	// Skip our own resizer pass while CFluentDialog::OnDpiChanged is rescaling;
-	// see CScriptEditor::OnSize.
 	if (IsRescaling())
 	{
 		// The children were just rescaled proportionally, so the resizer's
