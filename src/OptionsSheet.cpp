@@ -17,6 +17,10 @@
 #include "Fonts.h"
 #include "DwmTheme.h"
 #include "DPI.h"
+#include "OptionsLayoutMath.h"
+#include "FluentDialog.h"
+#include "ThemeRefreshPolicy.h"
+#include "FluentOptionSubclass.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -108,6 +112,7 @@ BEGIN_MESSAGE_MAP(COptionsSheet, CPropertySheet)
 	ON_WM_MEASUREITEM()
 	ON_LBN_SELCHANGE(IDC_NAV_LIST, OnNavSelect)
 	ON_WM_SIZE()
+	ON_MESSAGE(WM_DPICHANGED, OnDpiChanged)
 	ON_WM_CTLCOLOR()
 	//ON_WM_CLOSE()
 	//}}AFX_MSG_MAP
@@ -118,6 +123,7 @@ END_MESSAGE_MAP()
 
 void COptionsSheet::OnDestroy()
 {
+	FluentOptionSubclass::Remove(m_hWnd);
 	CPropertySheet::OnDestroy();
 }
 
@@ -148,7 +154,8 @@ BOOL COptionsSheet::OnInitDialog()
 
 	CDPI dpi;
 	dpi.SetHwnd(m_hWnd);
-	m_navWidth = dpi.Scale(180);
+	m_initialDpi = m_layoutDpi = dpi.GetDPI();
+	m_navWidth = dpi.Scale(OptionsLayoutMath::kNavWidth);
 
 	if (GetTabControl() != NULL)
 	{
@@ -159,7 +166,7 @@ BOOL COptionsSheet::OnInitDialog()
 	// keyboard at all.
 	m_nav.Create(WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | LBS_OWNERDRAWVARIABLE | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | LBS_HASSTRINGS,
 		CRect(0, 0, m_navWidth, rcWindow.Height()), this, IDC_NAV_LIST);
-	m_nav.SetFont(AppFonts::Inst().Get(Font_Body));
+	m_nav.SetFont(AppFonts::Inst().Get(Font_Body, dpi.GetDPI()));
 	// The list only owner-draws its items, so the empty area below the last
 	// one kept the system window colour -- a light strip under a dark sheet.
 	m_navBg.DeleteObject();
@@ -181,6 +188,7 @@ BOOL COptionsSheet::OnInitDialog()
 	ShiftPages();
 
 	m_nav.SetCurSel(GetActiveIndex());
+	FluentOptionSubclass::Install(m_hWnd);
 
 	// fluent window chrome (no custom frame rework on the property sheet)
 	DwmTheme::ApplyRoundedCorners(m_hWnd, true);
@@ -225,8 +233,8 @@ HBRUSH COptionsSheet::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
 	// dark sheet. A list box background can only be set through its parent's
 	// WM_CTLCOLORLISTBOX (CListBox has no SetBkColor and there is no
 	// LB_SETBKGND message).
-	if (nCtlColor == CTLCOLOR_LISTBOX && pWnd != NULL && m_bNavCreated &&
-		pWnd->GetSafeHwnd() == m_nav.GetSafeHwnd())
+	if (m_bNavCreated && (nCtlColor == CTLCOLOR_DLG || (nCtlColor == CTLCOLOR_LISTBOX &&
+		pWnd != NULL && pWnd->GetSafeHwnd() == m_nav.GetSafeHwnd())))
 	{
 		pDC->SetTextColor(CGetSetOptions::m_Theme.GetTokenSnapshot().textPrimary);
 		pDC->SetBkColor(CGetSetOptions::m_Theme.GetTokenSnapshot().surfaceBase);
@@ -245,9 +253,16 @@ void COptionsSheet::RefreshThemeColors()
 	m_navBg.DeleteObject();
 	m_navBg.CreateSolidBrush(CGetSetOptions::m_Theme.GetTokenSnapshot().surfaceBase);
 
+	DwmTheme::ApplyDarkCaption(m_hWnd, CGetSetOptions::m_Theme.GetTokenSnapshot().isDarkTheme);
 	if (m_nav.GetSafeHwnd() != NULL)
-		m_nav.Invalidate();
-	Invalidate();
+		m_nav.SetFont(AppFonts::Inst().Get(Font_Body, CDPI(m_hWnd).GetDPI()));
+
+	ditto::theme::ThemeRefreshPolicy::ForEachFluentPage(GetPageCount(),
+		[this](std::size_t index) { return GetPage(static_cast<int>(index)); },
+		[](CPropertyPage* page) { return page->GetSafeHwnd() && page->IsKindOf(RUNTIME_CLASS(CFluentPropertyPage)); },
+		[](CPropertyPage* pPage) { ((CFluentPropertyPage*)pPage)->RefreshThemeColors(); });
+
+	RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME);
 }
 
 void COptionsSheet::LayoutNav(int cx, int cy)
@@ -314,8 +329,11 @@ void COptionsSheet::ShiftFrameButtons()
 		if (pButton == NULL || pButton->GetSafeHwnd() == NULL)
 			continue;
 
-		pButton->MoveWindow(m_rcButtonBase[i].left + m_navWidth, m_rcButtonBase[i].top,
-			m_rcButtonBase[i].Width(), m_rcButtonBase[i].Height());
+		const CRect& base = m_rcButtonBase[i];
+		const auto rect = OptionsLayoutMath::ControlRect({ static_cast<int>(base.left),
+			static_cast<int>(base.top), static_cast<int>(base.right), static_cast<int>(base.bottom) },
+			m_initialDpi, m_layoutDpi);
+		pButton->MoveWindow(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
 	}
 }
 
@@ -339,7 +357,8 @@ void COptionsSheet::ShiftPages()
 		ScreenToClient(rcPage);
 		// x is absolute (recorded origin + nav width), never relative to the
 		// current rect -- OnSize re-runs this on every resize.
-		pPage->MoveWindow(m_ptPageOrigin.x + m_navWidth, rcPage.top, rcPage.Width(), rcPage.Height());
+		int x = OptionsLayoutMath::ScaleValue(m_ptPageOrigin.x, m_layoutDpi, m_initialDpi);
+		pPage->MoveWindow(x + m_navWidth, rcPage.top, rcPage.Width(), rcPage.Height());
 	}
 }
 
@@ -401,7 +420,7 @@ void COptionsSheet::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruct)
 
 	pDC->SetBkMode(TRANSPARENT);
 	pDC->SetTextColor(bSelected ? theme.textPrimary : theme.textSecondary);
-	CFont* pOld = pDC->SelectObject(bSelected ? AppFonts::Inst().Get(Font_BodyStrong) : AppFonts::Inst().Get(Font_Body));
+	CFont* pOld = pDC->SelectObject(AppFonts::Inst().Get(bSelected ? Font_BodyStrong : Font_Body, dpi.GetDPI()));
 	// Same inset as the CSidebar rows: without it the label sits flush against
 	// the window edge and runs over the accent bar drawn at rc.left + 4.
 	CRect rcText(rc);
@@ -422,6 +441,26 @@ void COptionsSheet::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruct)
 	}
 }
 
+LRESULT COptionsSheet::OnDpiChanged(WPARAM wParam, LPARAM)
+{
+	if (!m_bNavCreated || !HIWORD(wParam))
+		return Default();
+	// 系统布局期间同步触发的 WM_SIZE 也要使用新 DPI。
+	m_layoutDpi = HIWORD(wParam);
+	m_navWidth = OptionsLayoutMath::ScaleValue(OptionsLayoutMath::kNavWidth, m_layoutDpi);
+	const LRESULT result = Default();
+	m_nav.SetFont(AppFonts::Inst().Get(Font_Body, m_layoutDpi));
+	const int rowHeight = OptionsLayoutMath::ScaleValue(34, m_layoutDpi);
+	for (int i = 0; i < m_nav.GetCount(); ++i)
+		m_nav.SetItemHeight(i, rowHeight);
+	CRect client;
+	GetClientRect(client);
+	LayoutNav(client.Width(), client.Height());
+	ShiftFrameButtons();
+	ShiftPages();
+	return result;
+}
+
 void COptionsSheet::OnSize(UINT nType, int cx, int cy)
 {
 	CPropertySheet::OnSize(nType, cx, cy);
@@ -440,5 +479,5 @@ void COptionsSheet::OnSize(UINT nType, int cx, int cy)
 void COptionsSheet::OnNcDestroy()
 {
 	CPropertySheet::OnNcDestroy();
-	::PostMessage(m_hWndParent, WM_OPTIONS_CLOSED, m_themeChanged, 0);
+	::PostMessage(m_hWndParent, WM_OPTIONS_CLOSED, m_themeChanged, m_themePreviewed);
 }

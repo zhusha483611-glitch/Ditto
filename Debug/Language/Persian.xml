@@ -88,7 +88,6 @@
 		<Item English_Text = "Make Last Sticky Clip" ID = "32879">چسبیدن به پایین</Item>	
 		<Item English_Text = "Remove Sticky Setting" ID = "32880">حذف تنظیم چسبندگی</Item>
 		<Item English_Text = "Import/Export" ID = "-1">ورود/صدور</Item>	
-		<Item English_Text = "View as QRCode" ID = "32887">‫مشاهده در قالب کد QR‬</Item>	
 		<Item English_Text = "Export Clip(s) to Text File" ID = "32889">ذخیره بریده(ها) در قالب فایل متنی</Item>	
 		
 		//Added 12/17/16
@@ -310,13 +309,11 @@
 		<Item English_Text = "Group Password" ID = "2054">رمز گروه</Item>
 		<Item English_Text = "If you are receiving clips from computers where your group password does not match, enter additional group passwords separated by commas" ID = "2055">اگر از طرف رایانه‌هایی که رمز گروه شما با آنها مطابقت ندارد بریده‌ای دریافت می‌کنید، رمز آن گروه‌ها را وارد کنید (با ویرگول لاتین , جدا کنید)</Item>
 		<Item English_Text = "Receive Passwords" ID = "2056">رمزهای دریافت</Item>
-		<Item English_Text = "If Send All Copies is selected then all copies from this computer will be sent to the other computer.  If that is not selected then it will just be in the right click menu to send a copy to that computer." ID = "2057">اگر «ارسال همه‌ی بریده‌ها» را انتخاب کرده باشید آنوقت همه‌ی بریده‌های موجود در این رایانه برای رایانه‌ی دیگر فرستاده می‌شود. اگر آن را انتخاب نکرده باشید این گزینه را فقط در منوی کلیک راست می‌بینید تا بتوانید بریده‌ای برای آن رایانه ارسال کنید.‏</Item>
 
 		<Item English_Text = "Log Send Receive Commands" ID = "1042">ثبت دستورات ارسال و دریافت</Item>
 		<Item English_Text = "Friends" ID = "-1" PropertyPage = "true">دوستان</Item>
 		
 		//Added in 9-11-09
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies">ارسال همه‌ی بریده‌ها</Item>
         	<Item English_Text = "IP/Name" ID = "IP_Name">آی‌پی/نام</Item>
         	<Item English_Text = "Descriptions" ID = "Descriptions">توضیحات</Item>
 			
@@ -329,7 +326,6 @@
 
 	</Ditto_Options_Friends>
 	<Ditto_Options_Friends_Detail>
-		<Item English_Text = "Send All Copies to this friend" ID = "1015">‫«ارسال همه‌ی بریده‌ها» به او‬</Item>
 		<Item English_Text = "IP/Name" ID = "2052">آی‌پی/نام</Item>
 		<Item English_Text = "Description" ID = "2053">توضیحات</Item>
 		<Item English_Text = "Friend Details" ID = "-1">مشخصات دوست</Item>
@@ -438,7 +434,6 @@
 
 		//New strings added in 3.17 2-28-10
 		<Item English_Text = "Search" ID = "Search">جستجو</Item>
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies">ارسال همه‌ی بریده‌ها</Item>
         <Item English_Text = "IP/Name" ID = "IP_Name">آی‌پی/نام</Item>
         <Item English_Text = "Descriptions" ID = "Descriptions">توضیحات</Item>
 
@@ -612,7 +607,6 @@
 		<Item English_Text = "Select Left File For Compare" ID = "31">انتخاب فایل چپ برای مقایسه</Item>
 		<Item English_Text = "Select Right File And Do Compare" ID = "32">انتخاب متن راست و مقایسه</Item>
 		<Item English_Text = "Export To Text File" ID = "33">صادر کردن - فایل متنی</Item>
-		<Item English_Text = "Export To QR Code" ID = "34">صادر کردن - ‫کد QR‬</Item>
 		<Item English_Text = "Export To Google Translate" ID = "35">ترجمه با مترجم گوگل</Item>
 		<Item English_Text = "Export To Image File" ID = "36">صادر کردن - فایل عکس</Item>
 		<Item English_Text = "Save Current Clipboard" ID = "37">ذخیره‌ کردن بریده‌ی جاری در حافظه‌ی دیتو</Item>

@@ -21,7 +21,6 @@ public:
 // Dialog Data
 	//{{AFX_DATA(CFriendDetails)
 	enum { IDD = IDD_FRIEND_DETAILS };
-	BOOL	m_checkSendAll;
 	CString	m_csDescription;
 	CString	m_csIP;
 	//}}AFX_DATA

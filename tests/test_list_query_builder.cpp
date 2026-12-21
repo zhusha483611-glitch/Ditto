@@ -96,6 +96,13 @@ static void test_group_view()
 		L"Main.stickyClipGroupOrder DESC, Main.bIsGroup ASC, Main.clipGroupOrder DESC, Main.lID ASC");
 }
 
+static void test_group_zero_view()
+{
+	BaseView v = BaseViewSql(false, 0, false, false);
+	CHECK_WSTR_EQ(v.filter, L"Main.lParentID = 0");
+	CHECK_WSTR_EQ(v.sort, GroupSortSql());
+}
+
 static void test_empty_search_stored_filter()
 {
 	// QPasteWnd.cpp:1619-1623.
@@ -439,6 +446,16 @@ static void test_send_to_friend_batch_sql()
 	CHECK_WSTR_EQ(JoinIdList({}), L"");
 }
 
+static void test_selection_rank_sql()
+{
+	const auto view = BaseViewSql(false, 7, false, false);
+	const auto sql = BuildSelectionSql(view.filter, { 5, 8 }, view.sort);
+	CHECK_TRUE(sql.find(L"ROW_NUMBER() OVER (ORDER BY Main.stickyClipGroupOrder DESC, "
+		L"Main.bIsGroup ASC, Main.clipGroupOrder DESC, Main.lID ASC) - 1 AS rank "
+		L"FROM Main where Main.lParentID = 7)") != std::wstring::npos);
+	CHECK_TRUE(sql.find(L"WHERE ranked.lID IN (5,8) ORDER BY ranked.rank") != std::wstring::npos);
+}
+
 static void test_goto_rank_sql()
 {
 	// Positions are unique even when all persisted ordering values tie.
@@ -468,6 +485,7 @@ int main()
 	test_show_all_variants();
 	test_starred_view();
 	test_group_view();
+	test_group_zero_view();
 	test_empty_search_stored_filter();
 	test_search_option_gating();
 	test_like_term_helpers();
@@ -481,6 +499,7 @@ int main()
 	test_data_child_guard();
 	test_converge_old_vs_new_identity();
 	test_send_to_friend_batch_sql();
+	test_selection_rank_sql();
 	test_goto_rank_sql();
 
 	if (g_failures > 0)

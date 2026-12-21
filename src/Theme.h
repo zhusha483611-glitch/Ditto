@@ -117,11 +117,7 @@ protected:
 	void ResetTokenFlags();
 	void PublishTokenSnapshot();
 
-	// Reports the theme's resolved token pairs to the debugger, flagging any
-	// that fall under their WCAG AA threshold. Called at the end of
-	// FinalizeTokens(), i.e. on every full Load(). Header-only loads return
-	// before FinalizeTokens() and so stay quiet -- that is the path the options
-	// dialog takes while enumerating the theme list.
+	// 完整加载时按各颜色对的阈值审计，主文本为 7:1。枚举主题时只读文件头。
 	void AuditContrast(const CString& csThemeName);
 
 protected:

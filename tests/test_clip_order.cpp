@@ -451,6 +451,8 @@ static void TestMigration()
 	ClipOrder::UpgradeSortSchema(old.handle);
 	Check(Scalar(old.handle, "SELECT COUNT(*) FROM Main WHERE stickyClipOrder = -2147483647 AND stickyClipGroupOrder = -2147483647") == 2,
 		"old zeros and NULLs converted");
+	Check(Scalar(old.handle, "SELECT COUNT(*) FROM DittoSortMigration WHERE name = 'legacy_zero_sticky_v1' AND completed = 1") == 1,
+		"zero conversion has a dedicated completion marker");
 	ClipOrder::Execute(old.handle, "UPDATE Main SET stickyClipOrder = 0, stickyClipGroupOrder = 0 WHERE lID = 1");
 	ClipOrder::UpgradeSortSchema(old.handle);
 	ClipOrder::UpgradeSortSchema(old.handle);
@@ -471,9 +473,25 @@ static void TestMigration()
 		ClipOrder::UpgradeSortSchema(converted.handle);
 		Check(Scalar(converted.handle, "SELECT COUNT(*) FROM Main WHERE stickyClipOrder = 0 AND stickyClipGroupOrder = 0") == 1,
 			"legacy-index or any modern-index zero survives");
+		Check(Scalar(converted.handle, "SELECT COUNT(*) FROM DittoSortMigration WHERE name = 'legacy_zero_sticky_v1'") == 0,
+			"ambiguous indexed zeros do not receive a conversion marker");
 		Check(Scalar(converted.handle, "SELECT stickyClipOrder FROM Main WHERE lID = 2") == 1, "positive sticky preserved");
 		Check(Scalar(converted.handle, "SELECT stickyClipGroupOrder FROM Main WHERE lID = 2") == -1, "negative sticky preserved");
 	}
+
+	Database previouslyMigrated;
+	previouslyMigrated.Add(1, -1, 0, 10, 10, 0, 0);
+	ClipOrder::Execute(previouslyMigrated.handle,
+		"CREATE TABLE DittoSortMigration(name TEXT PRIMARY KEY, completed INTEGER NOT NULL);"
+		"INSERT INTO DittoSortMigration VALUES('sort_schema_v2', 1)");
+	ClipOrder::UpgradeSortSchema(previouslyMigrated.handle);
+	Check(Scalar(previouslyMigrated.handle, "SELECT stickyClipOrder FROM Main WHERE lID = 1") == 0,
+		"prior schema marker is not proof that ambiguous zeros were converted");
+	Check(Scalar(previouslyMigrated.handle, "SELECT COUNT(*) FROM DittoSortMigration WHERE name = 'legacy_zero_sticky_v1'") == 0,
+		"ambiguous prior schema receives no zero conversion marker");
+	ClipOrder::RepairLegacyZeroStickyOrders(previouslyMigrated.handle);
+	Check(Scalar(previouslyMigrated.handle, "SELECT stickyClipOrder FROM Main WHERE lID = 1") == ClipOrder::InvalidSticky,
+		"explicit repair clears ambiguous legacy zero");
 
 	Database failed;
 	failed.Add(1, -1, 0, 10, 10, 0, 0);

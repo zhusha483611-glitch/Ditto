@@ -67,7 +67,6 @@ void CDittoWindow::DoCreate(CWnd *pWnd)
 	// grab zones until a WM_DPICHANGED happened to arrive.
 	m_borderSize = m_dpi.Scale(2);
 
-	AppFonts::Inst().EnsureInitialized();
 	CString csFamily = AppFonts::Inst().ResolvedFamily();
 
 	m_VertFont.CreateFont(-m_dpi.Scale(19), 0, -900, 0, 400, FALSE, FALSE, 0, DEFAULT_CHARSET,
@@ -850,7 +849,6 @@ void CDittoWindow::SetCaptionOn(CWnd *pWnd, int nPos, bool bOnstartup, int capti
 {
 	m_captionFontSize = captionFontSize;
 
-	AppFonts::Inst().EnsureInitialized();
 	CString csFamily = AppFonts::Inst().ResolvedFamily();
 
 	m_VertFont.DeleteObject();
@@ -1024,7 +1022,6 @@ void CDittoWindow::OnDpiChanged(CWnd *pParent, int dpi)
 	m_captionBorderWidth = m_dpi.Scale(CGetSetOptions::m_Theme.GetCaptionSize());
 	m_borderSize = m_dpi.Scale(2);
 
-	AppFonts::Inst().EnsureInitialized();
 	CString csFamily = AppFonts::Inst().ResolvedFamily();
 
 	m_VertFont.DeleteObject();

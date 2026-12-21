@@ -1,4 +1,5 @@
 #pragma once
+#include "LayoutMath.h"
 
 // Pure list/main-window layout maths extracted from the paint/layout code so
 // the geometry can be unit-tested without MFC. No MFC/CString/windows.h
@@ -25,20 +26,8 @@
 
 namespace ListLayoutMath
 {
-
-struct IntRect
-{
-	int left;
-	int top;
-	int right;
-	int bottom;
-};
-
-inline bool operator==(IntRect a, IntRect b)
-{
-	return a.left == b.left && a.top == b.top &&
-		a.right == b.right && a.bottom == b.bottom;
-}
+using LayoutMath::IntRect;
+using LayoutMath::ScaleValue;
 
 // Logical (unscaled) constants straight from the call sites.
 enum : int
@@ -63,17 +52,6 @@ enum : int
 	kPillRadius = 4,           // QListCtrl.cpp:563 FillRoundedRect radius
 	kNoResultsBorder = 10      // QPasteWnd.cpp:792
 };
-
-// Mirrors CDPI::Scale (DPI.h:22): MulDiv(x, dpi, 96), half-up rounding for
-// the non-negative values used in layout. Negative inputs round half away
-// from zero, matching MulDiv's documented rounding.
-inline int ScaleValue(int logical, int dpi)
-{
-	long long product = (long long)logical * dpi;
-	if (product >= 0)
-		return (int)((product + 48) / 96);
-	return (int)((product - 48) / 96);
-}
 
 // cy - Scale(searchRowStart - 5): the search row sits one bottom-gap above
 // the window bottom (QPasteWnd.cpp:826). Note the subtraction happens

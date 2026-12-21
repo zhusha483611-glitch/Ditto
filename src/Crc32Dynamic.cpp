@@ -48,7 +48,7 @@ inline void CCrc32Dynamic::CalcCrc32(const BYTE byte, DWORD &dwCrc32) const
 	dwCrc32 = ((dwCrc32) >> 8) ^ m_pdwCrc32Table[(byte) ^ ((dwCrc32) & 0x000000FF)];
 }
 
-DWORD CCrc32Dynamic::GenerateCrc32(const LPBYTE lpbArray, DWORD dSize, DWORD &dwCrc32)
+DWORD CCrc32Dynamic::GenerateCrc32(const BYTE* lpbArray, SIZE_T dSize, DWORD &dwCrc32)
 {
 	DWORD dwErrorCode = NO_ERROR;
 
@@ -60,7 +60,7 @@ DWORD CCrc32Dynamic::GenerateCrc32(const LPBYTE lpbArray, DWORD dSize, DWORD &dw
 		if(m_pdwCrc32Table == NULL)
 			throw 0;
 
-		for(DWORD i = 0; i < dSize; i++)
+		for(SIZE_T i = 0; i < dSize; i++)
 		{
 			CalcCrc32(lpbArray[i], dwCrc32);
 		}

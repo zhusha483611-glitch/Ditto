@@ -90,7 +90,6 @@
 		<Item English_Text = "Remove Sticky Setting" ID = "32880">Odopnúť výstrižok</Item>
 		<Item English_Text = "Replace Top Sticky Clip" ID = "32938">Nahradiť pripnutý výstrižok navrchu</Item>
 		<Item English_Text = "Import/Export" ID = "-1">Importovať/Exportovať</Item>	
-		<Item English_Text = "View as QRCode" ID = "32887">Zobraziť ako QR kód</Item>	
 		<Item English_Text = "Export Clip(s) to Text File" ID = "32889">Exportovať výstrižok(ky) ako textový súbor</Item>	
 		
 		//Added 12/17/16
@@ -280,7 +279,6 @@
 		<Item English_Text = "Group Password" ID = "2054">Heslo skupiny</Item>
 		<Item English_Text = "If you are receiving clips from computers where your group password does not match, enter additional group passwords separated by commas" ID = "2055">Ak prijmete výstrižky z počítačov, ktorých heslo skupiny nesúhlasí, zadajte ďalšie heslá skupiny oddelené čiarkami</Item>
 		<Item English_Text = "Receive Passwords" ID = "2056">Heslá pre príjem</Item>
-		<Item English_Text = "If Send All Copies is selected then all copies from this computer will be sent to the other computer.  If that is not selected then it will just be in the right click menu to send a copy to that computer." ID = "2057">Ak je vybrané Odoslať všetky kópie, potom budú všetky kópie z tohto počítača odoslané na ďalší počítač.  Ak nie, potom bude odoslanie kópie dostupné iba z menu po kliknutí pravého tlačidla myši.</Item>
 		<Item English_Text = "Log Send Receive Commands" ID = "1042">Zaznamenávať príkazy Odoslať/Prijať</Item>
 		<Item English_Text = "Friends" ID = "-1" PropertyPage = "true">Priatelia</Item>
 		
@@ -292,7 +290,6 @@
 			
 	</Ditto_Options_Friends>
 	<Ditto_Options_Friends_Detail>
-		<Item English_Text = "Send All Copies to this friend" ID = "1015">Poslať Všetky kópie tomuto priateľovi</Item>
 		<Item English_Text = "IP/Name" ID = "2052">IP/Názov</Item>
 		<Item English_Text = "Description" ID = "2053">Popis</Item>
 		<Item English_Text = "Friend Details" ID = "-1">Podrobnosti o priateľovi</Item>
@@ -394,7 +391,6 @@
 		
 		//New strings added in 3.17 2-28-10
 		<Item English_Text = "Search" ID = "Search">Hľadať</Item>
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies">Odoslať všetky kópie</Item>
         <Item English_Text = "IP/Name" ID = "IP_Name">IP/Názov</Item>
         <Item English_Text = "Descriptions" ID = "Descriptions">Popis</Item>
         
@@ -585,7 +581,6 @@
 		<Item English_Text = "Select Left File For Compare" ID = "31">Vybrať ľavý súbor pre porovnanie</Item>
 		<Item English_Text = "Select Right File And Do Compare" ID = "32">Vybrať pravý súbor a porovnať</Item>
 		<Item English_Text = "Export To Text File" ID = "33">Exportovať do textového súboru</Item>
-		<Item English_Text = "Export To QR Code" ID = "34">Exportovať ako QR kód</Item>
 		<Item English_Text = "Export To Google Translate" ID = "35">Exportovať do Prekladača Google</Item>
 		<Item English_Text = "Export To Image File" ID = "36">Exportovať do obrazového súboru</Item>
 		<Item English_Text = "Save Current Clipboard" ID = "37">Uložiť obsah schránky</Item>

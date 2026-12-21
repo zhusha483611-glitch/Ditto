@@ -19,7 +19,6 @@ CFriendDetails::CFriendDetails(CWnd* pParent /*=NULL*/)
 	: CFluentDialog(CFriendDetails::IDD, pParent)
 {
 	//{{AFX_DATA_INIT(CFriendDetails)
-	m_checkSendAll = FALSE;
 	m_csDescription = _T("");
 	m_csIP = _T("");
 	//}}AFX_DATA_INIT
@@ -30,7 +29,6 @@ void CFriendDetails::DoDataExchange(CDataExchange* pDX)
 {
 	CFluentDialog::DoDataExchange(pDX);
 	//{{AFX_DATA_MAP(CFriendDetails)
-	DDX_Check(pDX, IDC_CHECK_SEND_ALL, m_checkSendAll);
 	DDX_Text(pDX, IDC_EDIT_DESCRIPTION, m_csDescription);
 	DDX_Text(pDX, IDC_EDIT_IP, m_csIP);
 	//}}AFX_DATA_MAP

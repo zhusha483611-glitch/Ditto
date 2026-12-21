@@ -3,9 +3,11 @@
 // Shared SQLite implementation for ordering and its one-time schema migration.
 #include "sqlite/sqlite3mc_amalgamation.h"
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -13,10 +15,22 @@ namespace ClipOrder
 {
 constexpr double InvalidSticky = -2147483647.0;
 
+class SqliteError : public std::runtime_error
+{
+public:
+	SqliteError(int result, const char* message)
+		: std::runtime_error(message ? message : "SQLite error"), m_result(result) {}
+
+	int Result() const { return m_result; }
+
+private:
+	int m_result;
+};
+
 inline void Check(sqlite3* database, int result)
 {
 	if (result != SQLITE_OK)
-		throw std::runtime_error(sqlite3_errmsg(database));
+		throw SqliteError(result, sqlite3_errmsg(database));
 }
 
 inline void Execute(sqlite3* database, const char* sql)
@@ -131,111 +145,6 @@ struct MoveResult
 	double order = 0;
 };
 
-inline MoveResult MoveInTransaction(sqlite3* database, int targetId, int parentId,
-	const std::string& filter, const std::string& sort, bool moveUp,
-	const std::unordered_set<int>& selectedIds)
-{
-	const bool inGroup = parentId >= 0;
-	const std::string orderColumn = inGroup ? "clipGroupOrder" : "clipOrder";
-	const std::string stickyColumn = inGroup ? "stickyClipGroupOrder" : "stickyClipOrder";
-	int isGroup = 0;
-	bool sticky = false;
-	{
-		Statement target(database, "SELECT bIsGroup, lParentID, " + stickyColumn +
-			" FROM Main WHERE Main.lID = ? AND (" + filter + ")");
-		target.Bind(1, targetId);
-		if (!target.Next() || (inGroup && target.Int(1) != parentId))
-			return {};
-		if (target.IsNull(2))
-			throw std::runtime_error("Clip has no sticky order; database normalization is required");
-		isGroup = target.Int(0);
-		sticky = target.Double(2) != InvalidSticky;
-	}
-
-	std::string partition = "Main." + stickyColumn + (sticky ? " <> " : " = ") + "-2147483647";
-	if (!sticky)
-		partition += " AND Main.bIsGroup = " + std::to_string(isGroup);
-	if (inGroup)
-		partition += " AND Main.lParentID = " + std::to_string(parentId);
-	const std::string primaryColumn = sticky ? stickyColumn : orderColumn;
-	int neighborId = 0;
-	{
-		// Window adjacency preserves all secondary keys when primary values tie.
-		Statement neighbor(database, "SELECT neighborId FROM (SELECT Main.lID, " +
-			std::string(moveUp ? "LAG" : "LEAD") + "(Main.lID) OVER (ORDER BY " + sort +
-			") AS neighborId FROM Main WHERE (" + filter + ") AND " + partition + ") WHERE lID = ?");
-		neighbor.Bind(1, targetId);
-		if (!neighbor.Next() || neighbor.IsNull(0))
-			return {};
-		neighborId = neighbor.Int(0);
-	}
-	// A selected neighbor at the partition boundary must not be crossed.
-	if (selectedIds.count(neighborId) != 0)
-		return {};
-
-	double targetOrder = 0;
-	double neighborOrder = 0;
-	bool reindex = false;
-	{
-		Statement endpoints(database, "SELECT Main.lID, Main." + primaryColumn +
-			" FROM Main WHERE Main.lID IN (?, ?)");
-		endpoints.Bind(1, targetId);
-		endpoints.Bind(2, neighborId);
-		while (endpoints.Next())
-		{
-			double value = endpoints.Double(1);
-			reindex = reindex || endpoints.IsNull(1) || !std::isfinite(value);
-			if (endpoints.Int(0) == targetId)
-				targetOrder = value;
-			else
-				neighborOrder = value;
-		}
-	}
-	{
-		Statement duplicates(database, "SELECT 1 FROM Main WHERE " + partition +
-			" AND Main." + primaryColumn + " IN (?, ?) GROUP BY Main." + primaryColumn +
-			" HAVING COUNT(*) > 1 LIMIT 1");
-		duplicates.Bind(1, targetOrder);
-		duplicates.Bind(2, neighborOrder);
-		reindex = duplicates.Next() || reindex;
-	}
-
-	Statement update(database, "UPDATE Main SET " + primaryColumn + " = ? WHERE lID = ?");
-	const auto writeOrder = [&](int id, double value)
-	{
-		update.Bind(1, value);
-		update.Bind(2, id);
-		update.Next();
-		if (sqlite3_changes(database) != 1)
-			throw std::runtime_error("Ordering update did not affect exactly one clip");
-		update.Reset();
-	};
-	if (reindex)
-	{
-		std::vector<int> ids;
-		{
-			Statement original(database, "SELECT Main.lID FROM Main WHERE " + partition + " ORDER BY " + sort);
-			while (original.Next())
-				ids.push_back(original.Int(0));
-		}
-		if (static_cast<double>(ids.size()) > 9007199254740991.0)
-			throw std::runtime_error("Too many clips for distinct finite order values");
-		for (size_t index = 0; index < ids.size(); ++index)
-		{
-			// Positive integers preserve sticky membership and avoid the sentinel.
-			double value = static_cast<double>(ids.size() - index);
-			writeOrder(ids[index], value);
-			if (ids[index] == targetId)
-				targetOrder = value;
-			if (ids[index] == neighborId)
-				neighborOrder = value;
-		}
-	}
-	writeOrder(targetId, neighborOrder);
-	writeOrder(neighborId, targetOrder);
-	return { true, sticky, neighborOrder };
-}
-
 inline MoveResult MoveSelection(sqlite3* database, const std::vector<int>& targetIds, int parentId,
 	const std::string& visibleFilter, bool moveUp)
 {
@@ -244,35 +153,169 @@ inline MoveResult MoveSelection(sqlite3* database, const std::vector<int>& targe
 	if (selectedIds.empty())
 		return {};
 	const bool inGroup = parentId >= 0;
-	const std::string orderColumn = inGroup ? "clipGroupOrder" : "clipOrder";
-	const std::string stickyColumn = inGroup ? "stickyClipGroupOrder" : "stickyClipOrder";
 	const std::string filter = visibleFilter.empty() ? "1" : visibleFilter;
-	const std::string sort = "Main." + stickyColumn + " DESC, Main.bIsGroup ASC, Main." +
-		orderColumn + " DESC, Main.lID ASC";
-	// Capture view order before any swaps or reindexing, independent of caller order.
-	std::vector<int> orderedIds;
+	struct Partition
 	{
-		Statement selected(database, "SELECT Main.lID FROM Main WHERE (" + filter + ")" +
-			(inGroup ? " AND Main.lParentID = " + std::to_string(parentId) : "") + " ORDER BY " + sort);
-		while (selected.Next())
+		bool sticky;
+		int isGroup;
+		std::vector<int> targets;
+	};
+	std::vector<Partition> partitions;
+	// Resolve selected rows first. The visible order is read once per partition,
+	// so a multi-selection never runs a window query for each selected clip.
+	for (int targetId : selectedIds)
+	{
+		Statement target(database, "SELECT bIsGroup, lParentID, stickyClipOrder, stickyClipGroupOrder "
+			"FROM Main WHERE lID = ? AND (" + filter + ")" +
+			(inGroup ? " AND lParentID = " + std::to_string(parentId) : ""));
+		target.Bind(1, targetId);
+		if (!target.Next())
+			continue;
+		const int isGroup = target.Int(0);
+		const int stickyColumnIndex = inGroup ? 3 : 2;
+		if (target.IsNull(stickyColumnIndex))
+			throw std::runtime_error("Clip has no sticky order; database normalization is required");
+		const bool sticky = target.Double(stickyColumnIndex) != InvalidSticky;
+		auto partition = std::find_if(partitions.begin(), partitions.end(),
+			[&](const Partition& value) { return value.sticky == sticky &&
+				(sticky || value.isGroup == isGroup); });
+		if (partition == partitions.end())
 		{
-			if (selectedIds.count(selected.Int(0)) != 0)
-				orderedIds.push_back(selected.Int(0));
+			partitions.push_back({ sticky, isGroup, {} });
+			partition = partitions.end() - 1;
 		}
+		partition->targets.push_back(targetId);
 	}
+
 	MoveResult result;
-	for (size_t index = 0; index < orderedIds.size(); ++index)
+	for (const Partition& current : partitions)
 	{
-		const int targetId = orderedIds[moveUp ? index : orderedIds.size() - index - 1];
-		const MoveResult moved = MoveInTransaction(database, targetId, parentId, filter, sort, moveUp, selectedIds);
-		if (moved.moved)
-			result = moved;
+		const std::string stickyColumn = inGroup ? "stickyClipGroupOrder" : "stickyClipOrder";
+		const std::string orderColumn = inGroup ? "clipGroupOrder" : "clipOrder";
+		const std::string partitionSql = "Main." + stickyColumn + (current.sticky ? " <> " : " = ") +
+			"-2147483647" + (current.sticky ? "" : " AND Main.bIsGroup = " + std::to_string(current.isGroup)) +
+			(inGroup ? " AND Main.lParentID = " + std::to_string(parentId) : "");
+		const std::string sort = "Main." + stickyColumn + " DESC, Main.bIsGroup ASC, Main." +
+			orderColumn + " DESC, Main.lID ASC";
+		const std::string primaryColumn = current.sticky ? stickyColumn : orderColumn;
+
+		// Include hidden rows when checking ties and repairing the partition.
+		std::vector<std::pair<int, double>> allRows;
+		{
+			Statement all(database, "SELECT Main.lID, Main." + primaryColumn +
+				" FROM Main WHERE " + partitionSql + " ORDER BY " + sort);
+			while (all.Next())
+				allRows.emplace_back(all.Int(0), all.Double(1));
+		}
+		bool reindex = false;
+		std::unordered_set<double> seenOrders;
+		for (const auto& row : allRows)
+		{
+			if (!std::isfinite(row.second) || !seenOrders.insert(row.second).second)
+				reindex = true;
+		}
+		Statement update(database, "UPDATE Main SET " + primaryColumn + " = ? WHERE lID = ?");
+		const auto writeOrder = [&](int id, double value)
+		{
+			update.Bind(1, value);
+			update.Bind(2, id);
+			update.Next();
+			if (sqlite3_changes(database) != 1)
+				throw std::runtime_error("Ordering update did not affect exactly one clip");
+			update.Reset();
+		};
+		// Swaps are computed from one visible snapshot. A selected neighbor is
+		// never crossed, which keeps contiguous selections together.
+		std::vector<std::pair<int, double>> visibleRows;
+		{
+			Statement visible(database, "SELECT Main.lID, Main." + primaryColumn +
+				" FROM Main WHERE (" + filter + ") AND " + partitionSql + " ORDER BY " + sort);
+			while (visible.Next())
+				visibleRows.emplace_back(visible.Int(0), visible.Double(1));
+		}
+		const std::vector<std::pair<int, double>> originalVisibleRows = visibleRows;
+		std::unordered_set<int> partitionTargets(current.targets.begin(), current.targets.end());
+		bool partitionMoved = false;
+		if (moveUp)
+		{
+			for (size_t index = 1; index < visibleRows.size(); ++index)
+			{
+				if (partitionTargets.count(visibleRows[index].first) != 0 &&
+					partitionTargets.count(visibleRows[index - 1].first) == 0)
+				{
+					std::swap(visibleRows[index].first, visibleRows[index - 1].first);
+					partitionMoved = true;
+				}
+			}
+		}
+		else
+		{
+			for (size_t index = visibleRows.size(); index-- > 1;)
+			{
+				if (partitionTargets.count(visibleRows[index - 1].first) != 0 &&
+					partitionTargets.count(visibleRows[index].first) == 0)
+				{
+					std::swap(visibleRows[index].first, visibleRows[index - 1].first);
+					partitionMoved = true;
+				}
+			}
+		}
+		if (!partitionMoved)
+			continue;
+
+		std::vector<int> desiredIds;
+		for (const auto& row : visibleRows)
+			desiredIds.push_back(row.first);
+		if (reindex)
+		{
+			if (static_cast<double>(allRows.size()) > 9007199254740991.0)
+				throw std::runtime_error("Too many clips for distinct finite order values");
+			for (size_t index = 0; index < allRows.size(); ++index)
+			{
+				allRows[index].second = static_cast<double>(allRows.size() - index);
+				writeOrder(allRows[index].first, allRows[index].second);
+			}
+			std::unordered_map<int, double> repairedOrders;
+			for (const auto& row : allRows)
+				repairedOrders[row.first] = row.second;
+			for (size_t index = 0; index < visibleRows.size() && index < desiredIds.size(); ++index)
+			{
+				visibleRows[index].first = desiredIds[index];
+				visibleRows[index].second = repairedOrders[originalVisibleRows[index].first];
+			}
+		}
+
+		// The snapshot stores the order value of each old position. After the
+		// in-memory swaps, assign those values to the rows now occupying them.
+		std::unordered_map<int, double> originalOrders;
+		for (const auto& row : allRows)
+			originalOrders[row.first] = row.second;
+		if (moveUp)
+		{
+			for (size_t index = 0; index < visibleRows.size(); ++index)
+			{
+				const int id = visibleRows[index].first;
+				const double desired = visibleRows[index].second;
+				if (originalOrders[id] != desired)
+					writeOrder(id, desired);
+			}
+		}
+		else
+		{
+			for (size_t index = visibleRows.size(); index-- > 0;)
+			{
+				const int id = visibleRows[index].first;
+				const double desired = visibleRows[index].second;
+				if (originalOrders[id] != desired)
+					writeOrder(id, desired);
+			}
+		}
+		result = { true, current.sticky, visibleRows.front().second };
 	}
 	if (result.moved)
 		transaction.Commit();
 	return result;
 }
-
 inline MoveResult Move(sqlite3* database, int targetId, int parentId,
 	const std::string& visibleFilter, bool moveUp)
 {
@@ -282,19 +325,36 @@ inline MoveResult Move(sqlite3* database, int targetId, int parentId,
 inline void UpgradeSortSchema(sqlite3* database)
 {
 	Transaction transaction(database);
-	bool converted = false;
+	Execute(database, "CREATE TABLE IF NOT EXISTS DittoSortMigration("
+		"name TEXT PRIMARY KEY, completed INTEGER NOT NULL)");
+	bool convertedLegacyZeros = false;
 	{
-		Statement marker(database, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' "
-			"AND name COLLATE NOCASE IN ('Main_NoGroup', 'Main_TopLevelParentID', 'Main_TopLevel', 'Main_InGroup2')");
-		marker.Next();
-		converted = marker.Int(0) != 0;
+		Statement marker(database, "SELECT completed FROM DittoSortMigration WHERE name = 'legacy_zero_sticky_v1'");
+		convertedLegacyZeros = marker.Next() && marker.Int(0) != 0;
+	}
+	bool hasPriorSortSchemaMarker = false;
+	{
+		Statement marker(database, "SELECT completed FROM DittoSortMigration WHERE name = 'sort_schema_v2'");
+		hasPriorSortSchemaMarker = marker.Next() && marker.Int(0) != 0;
+	}
+	bool hasReplacementIndexes = false;
+	{
+		Statement indexes(database, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND "
+			"name COLLATE NOCASE IN ('Main_NoGroup', 'Main_TopLevelParentID', 'Main_TopLevel', 'Main_InGroup2')");
+		hasReplacementIndexes = indexes.Next() && indexes.Int(0) != 0;
 	}
 	Execute(database, "UPDATE Main SET stickyClipOrder = -2147483647 WHERE stickyClipOrder IS NULL");
 	Execute(database, "UPDATE Main SET stickyClipGroupOrder = -2147483647 WHERE stickyClipGroupOrder IS NULL");
-	if (!converted)
+	// The dedicated marker records only a zero conversion completed here.
+	// Indexes on older databases leave deliberate pins and legacy zeros
+	// indistinguishable, so those databases remain unchanged until the explicit
+	// RepairLegacyZeroStickyOrders path is requested.
+	if (!convertedLegacyZeros && !hasPriorSortSchemaMarker && !hasReplacementIndexes)
 	{
 		Execute(database, "UPDATE Main SET stickyClipOrder = -2147483647 WHERE stickyClipOrder = 0");
 		Execute(database, "UPDATE Main SET stickyClipGroupOrder = -2147483647 WHERE stickyClipGroupOrder = 0");
+		Execute(database, "INSERT OR REPLACE INTO DittoSortMigration(name, completed) "
+			"VALUES('legacy_zero_sticky_v1', 1)");
 	}
 	Execute(database, "CREATE INDEX IF NOT EXISTS Data_ParentId_Format ON Data(lParentID COLLATE BINARY ASC, strClipBoardFormat COLLATE NOCASE ASC)");
 	Execute(database, "CREATE INDEX IF NOT EXISTS Main_TopLevelParentID ON Main(lParentId ASC, stickyClipOrder DESC, bIsGroup ASC, clipOrder DESC)");
@@ -305,6 +365,16 @@ inline void UpgradeSortSchema(sqlite3* database)
 	transaction.Commit();
 }
 
+inline void RepairLegacyZeroStickyOrders(sqlite3* database)
+{
+	Transaction transaction(database);
+	Execute(database, "CREATE TABLE IF NOT EXISTS DittoSortMigration("
+		"name TEXT PRIMARY KEY, completed INTEGER NOT NULL)");
+	Execute(database, "UPDATE Main SET stickyClipOrder = -2147483647 WHERE stickyClipOrder = 0");
+	Execute(database, "UPDATE Main SET stickyClipGroupOrder = -2147483647 WHERE stickyClipGroupOrder = 0");
+	Execute(database, "INSERT OR REPLACE INTO DittoSortMigration(name, completed) VALUES('legacy_zero_repair_v1', 1)");
+	transaction.Commit();
+}
 inline void Optimize(sqlite3* database)
 {
 	ConnectionLock connectionLock(database);

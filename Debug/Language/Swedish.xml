@@ -87,7 +87,6 @@
 		<Item English_Text = "Make Last Sticky Clip" ID = "32879"></Item>	
 		<Item English_Text = "Remove Sticky Setting" ID = "32880"></Item>
 		<Item English_Text = "Import/Export" ID = "-1"></Item>	
-		<Item English_Text = "View as QRCode" ID = "32887"></Item>	
 		<Item English_Text = "Export Clip(s) to Text File" ID = "32889"></Item>	
 		
 		//Added 12/17/16
@@ -278,16 +277,13 @@
 		<Item English_Text = "Network Password" ID = "2054">Nätverkslösenord</Item>
 		<Item English_Text = "If you are receiving clips from computers where your network password does not match, enter additional network passwords separated by commas" ID = "2055">Kommer klipp från datorer där ditt nätverkslösenord inte stämmer, lägg då till ytterligare nätverkslösenord, åtskilda med kommatecken</Item>
 		<Item English_Text = "Receive Passwords" ID = "2056">Erhåll lösenord</Item>
-		<Item English_Text = "If Send All Copies is selected then all copies from this computer will be sent to the other computer.  If that is not selected then it will just be in the right click menu to send a copy to that computer." ID = "2057">Om 'Skicka alla klipp' väljs, kommer alla klipp att skickas till den andra datorn. Om detta ej är valt, kommer klippet att återfinnas i högerklicks-menyn för att sändas till den andra datorn</Item>
 		<Item English_Text = "Log Send Receive Commands" ID = "1042">Logga 'Skicka Ta emot kommandon'</Item>
 		<Item English_Text = "Friends" ID = "-1" PropertyPage = "true">Vänner</Item>
 		//Added in 9-11-09
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies"></Item>
         	<Item English_Text = "IP/Name" ID = "IP_Name"></Item>
         	<Item English_Text = "Descriptions" ID = "Descriptions"></Item>
 	</Ditto_Options_Friends>
 	<Ditto_Options_Friends_Detail>
-		<Item English_Text = "Send All Copies to this friend" ID = "1015">Skicka alla klipp till denne vän</Item>
 		<Item English_Text = "IP/Name" ID = "2052">IP/Namn</Item>
 		<Item English_Text = "Description" ID = "2053">Beskrivning</Item>
 		<Item English_Text = "Friend Details" ID = "-1">Detaljer för vännen</Item>
@@ -387,7 +383,6 @@
 		
 		//New strings added in 3.17 2-28-10
 		<Item English_Text = "Search" ID = "Search"></Item>
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies"></Item>
         <Item English_Text = "IP/Name" ID = "IP_Name"></Item>
         <Item English_Text = "Descriptions" ID = "Descriptions"></Item>
 		
@@ -552,7 +547,6 @@
 		<Item English_Text = "Select Left File For Compare" ID = "31"></Item>
 		<Item English_Text = "Select Right File And Do Compare" ID = "32"></Item>
 		<Item English_Text = "Export To Text File" ID = "33"></Item>
-		<Item English_Text = "Export To QR Code" ID = "34"></Item>
 		<Item English_Text = "Export To Google Translate" ID = "35"></Item>
 		<Item English_Text = "Export To Image File" ID = "36"></Item>
 		<Item English_Text = "Save Current Clipboard" ID = "37"></Item>

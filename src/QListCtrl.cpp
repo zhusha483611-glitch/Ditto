@@ -310,12 +310,10 @@ void CQListCtrl::GetSelectionIndexes(ARRAY& arr)
 bool CQListCtrl::PutSelectedItemOnDittoCopyBuffer(long lBuffer)
 {
 	bool bRet = false;
-	ARRAY arr;
-	GetSelectionItemData(arr);
-	INT_PTR nCount = arr.GetSize();
-	if (nCount > 0 && arr[0])
+	int id = 0;
+	if (GetFirstSelectionItemData(id))
 	{
-		CDittoCopyBuffer::PutClipOnDittoCopyBuffer(arr[0], lBuffer);
+		CDittoCopyBuffer::PutClipOnDittoCopyBuffer(id, lBuffer);
 		bRet = true;
 	}
 
@@ -324,7 +322,13 @@ bool CQListCtrl::PutSelectedItemOnDittoCopyBuffer(long lBuffer)
 
 void CQListCtrl::GetSelectionItemData(ARRAY& arr)
 {
+	GetSelectionItemData(arr, false);
+}
+
+bool CQListCtrl::GetSelectionItemData(ARRAY& arr, bool requireAll)
+{
 	arr.RemoveAll();
+	bool resolved = true;
 	POSITION pos = GetFirstSelectedItemPosition();
 	while (pos)
 	{
@@ -332,11 +336,33 @@ void CQListCtrl::GetSelectionItemData(ARRAY& arr)
 		const int id = static_cast<int>(GetItemData(row));
 		if (id <= 0)
 		{
-			arr.RemoveAll();
-			return;
+			resolved = false;
+			// The owner-data text callback queues this row's page even when it is
+			// outside the visible area. Keep resolved IDs while the caller defers.
+			(void)GetItemText(row, 0);
+			RefreshRow(row);
+			continue;
 		}
 		arr.Add(id);
 	}
+	if (requireAll && !resolved)
+		return false;
+	return resolved;
+}
+
+bool CQListCtrl::GetFirstSelectionItemData(int& id)
+{
+	POSITION pos = GetFirstSelectedItemPosition();
+	if (!pos)
+		return false;
+	const int row = GetNextSelectedItem(pos);
+	id = static_cast<int>(GetItemData(row));
+	if (id <= 0)
+	{
+		(void)GetItemText(row, 0);
+		RefreshRow(row);
+	}
+	return id > 0;
 }
 
 void CQListCtrl::RemoveAllSelection()
@@ -1975,6 +2001,17 @@ void CQListCtrl::DestroyAndCreateAccelerator(BOOL bCreate, CppSQLite3DB& db)
 	{
 		CMainTableFunctions::LoadAcceleratorKeys(m_Accels, db);
 
+		LoadDittoCopyBufferHotkeys();
+	}
+}
+
+void CQListCtrl::DestroyAndCreateAccelerator(BOOL bCreate, const std::vector<CAccel>& records)
+{
+	m_Accels.RemoveAll();
+	if (bCreate)
+	{
+		for (const CAccel& record : records)
+			m_Accels.AddAccel(record);
 		LoadDittoCopyBufferHotkeys();
 	}
 }

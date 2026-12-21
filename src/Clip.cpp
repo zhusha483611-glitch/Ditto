@@ -5,6 +5,8 @@
 #include "stdafx.h"
 #include "CP_Main.h"
 #include "Clip.h"
+#include "ClipDuplicate.h"
+#include "ListQueryBuilder.h"
 #include "ClipOrder.h"
 #include "DatabaseUtilities.h"
 #include "Crc32Dynamic.h"
@@ -13,8 +15,6 @@
 #include "zlib.h"
 #include "Misc.h"
 #include "Md5.h"
-#include "ChaiScriptOnCopy.h"
-#include "DittoChaiScript.h"
 #include "ImageHelper.h"
 
 #include <Mmsystem.h>
@@ -220,6 +220,59 @@ CClip - holds multiple CClipFormats and CopyClipboard() statistics
 
 DWORD CClip::m_LastAddedCRC = 0;
 int CClip::m_lastAddedID = -1;
+
+namespace
+{
+	ClipDuplicate::DataKind DuplicateDataKind(CLIPFORMAT type)
+	{
+		if (type == theApp.m_RTFFormat)
+			return ClipDuplicate::DataKind::Rtf;
+		if (type == CF_TEXT)
+			return ClipDuplicate::DataKind::Text;
+		if (type == CF_UNICODETEXT)
+			return ClipDuplicate::DataKind::UnicodeText;
+		return ClipDuplicate::DataKind::Raw;
+	}
+
+	struct LockedFormat
+	{
+		explicit LockedFormat(HGLOBAL handle) : handle(handle), data(static_cast<const char*>(GlobalLock(handle))) {}
+		~LockedFormat() { if (data) GlobalUnlock(handle); }
+		LockedFormat(const LockedFormat&) = delete;
+		LockedFormat& operator=(const LockedFormat&) = delete;
+
+		std::string_view Bytes() const { return {data, GlobalSize(handle)}; }
+		HGLOBAL handle;
+		const char* data;
+	};
+
+	bool DuplicateFormatsEqual(CClipFormats& formats, int candidateId, bool adjustCrc, long long& maxDataId)
+	{
+		// AddToDataTable 逆序写入，按 ID 倒序才能逐项恢复原来的格式边界。
+		auto rows = theApp.m_db.execQueryEx(_T("SELECT strClipBoardFormat, ooData, lID FROM Data ")
+			_T("WHERE lParentID = %d ORDER BY lID DESC"), candidateId);
+		for (INT_PTR i = 0; i < formats.GetSize(); ++i)
+		{
+			if (rows.eof())
+				return false;
+			if (i == 0)
+				maxDataId = rows.getInt64Field(2);
+			const CClipFormat& format = formats.ElementAt(i);
+			const CString name = GetFormatName(format.m_cfType);
+			LockedFormat input(format.m_hgData);
+			int size = 0;
+			const auto* blob = rows.getBlobField(1, size);
+			if (!input.data || !blob || name.IsEmpty() || !ClipDuplicate::FormatEqual(
+				name.GetString(), input.Bytes(), rows.getStringField(0),
+				{reinterpret_cast<const char*>(blob), static_cast<size_t>(size)},
+				DuplicateDataKind(format.m_cfType), adjustCrc))
+				return false;
+			rows.nextRow();
+		}
+		return formats.GetSize() > 0 && rows.eof();
+	}
+
+}
 
 CClip::CClip() : 
 	m_id(-1), 
@@ -585,85 +638,6 @@ int CClip::LoadFromClipboard(CClipTypes* pClipTypes, bool checkClipboardIgnore, 
 		return FALSE;
 	}
 
-	bool calledOnCopyScript = false;
-	try
-	{
-		for (auto & listItem : CGetSetOptions::m_copyScripts.m_list)
-		{
-			if (listItem.m_active)
-			{
-				Log(StrF(_T("Start of process copy name: %s, script: %s"), listItem.m_name, listItem.m_script));
-
-				ChaiScriptOnCopy onCopy;
-				CDittoChaiScript clipData(this, (LPCSTR)CTextConvert::UnicodeToAnsi(activeApp), (LPCSTR)CTextConvert::UnicodeToAnsi(activeAppTitle));
-				if (onCopy.ProcessScript(clipData, (LPCSTR)CTextConvert::UnicodeToAnsi(listItem.m_script)) == false)
-				{
-					Log(StrF(_T("End of process copy name: %s, returned false, not saving this copy to Ditto, last Error: %s"), listItem.m_name, onCopy.m_lastError));
-
-					return -1;
-				}
-
-				calledOnCopyScript = true;
-
-				Log(StrF(_T("End of process copy name: %s, returned true, last Error: %s"), listItem.m_name, onCopy.m_lastError));
-			}
-			else
-			{
-				Log(StrF(_T("Script is not active, not processing name: %s, script: %s"), listItem.m_name, listItem.m_script));
-			}
-		}
-	}
-	catch (CException *ex)
-	{
-		TCHAR szCause[255];
-		ex->GetErrorMessage(szCause, 255);
-		CString cs;
-		cs.Format(_T("save copy exception: %s"), szCause);
-		Log(cs);
-	}
-	catch (...)
-	{
-		Log(_T("save copy exception 2"));	
-	}
-
-	//copy script could have changed the data, make sure the description matches
-	if (calledOnCopyScript)
-	{
-		auto uString = this->GetUnicodeTextFormat();
-		if (uString != _T(""))
-		{
-			if (uString.GetLength() > CGetSetOptions::m_bDescTextSize)
-			{
-				m_Desc = uString.Left(CGetSetOptions::m_bDescTextSize);
-			}
-			else
-			{
-				m_Desc = uString;
-			}
-		}
-		else
-		{
-			auto aString = this->GetCFTextTextFormat();
-			if (aString != "")
-			{
-				if (aString.GetLength() > CGetSetOptions::m_bDescTextSize)
-				{
-					m_Desc = aString.Left(CGetSetOptions::m_bDescTextSize);
-				}
-				else
-				{
-					m_Desc = aString;
-				}
-			}
-			else
-			{
-				SetDescFromType();
-			}
-		}
-
-		Log(StrF(_T("Called on copy script, this could change the description, regenerated desc: %s"), m_Desc));
-	}
-
 	if (this->m_Desc != _T(""))
 	{
 		std::wstring stringData(this->m_Desc);
@@ -774,43 +748,28 @@ bool CClip::AddToDB(bool bCheckForDuplicates)
 
 		m_CRC = GenerateCRC();
 
-		if(bCheckForDuplicates &&
-			m_parentId < 0)
-		{	
-			int nID = FindDuplicate();
-			if(nID >= 0)
+		if (bCheckForDuplicates && !m_bIsGroup && m_parentId < 0)
+		{
+			long long maxDataId = 0;
+			const int duplicateId = FindDuplicate(maxDataId);
+			if (duplicateId >= 0)
 			{
-				MakeLatestOrder();
-				MakeLatestGroupOrder();
-
-				CString sql;
-				
-				sql.Format(_T("UPDATE Main SET clipOrder = %f where lID = %d;"), 
-								m_clipOrder, nID);
-
-				int ret = theApp.m_db.execDML(sql);
-
-				int groupRet = -1;
-
-				if(m_parentId > -1)
+				const auto sql = ClipDuplicate::UpdateOrderSql(duplicateId, static_cast<int>(m_CRC),
+					m_Formats.GetSize(), maxDataId);
+				auto updated = theApp.m_db.execQuery(sql.c_str());
+				const double newOrder = updated.eof() ? 0 : updated.getFloatField(1);
+				if (ClipDuplicate::FinishOrderUpdate(updated, duplicateId))
 				{
-					sql.Format(_T("UPDATE Main SET clipGroupOrder = %f where lID = %d;"), 
-						m_clipGroupOrder, nID);
-
-					groupRet = theApp.m_db.execDML(sql);
+					m_id = duplicateId;
+					m_clipOrder = newOrder;
+					Log(StrF(_T("Found duplicate clip in db, Id: %d, crc: %d, NewOrder: %f"),
+						m_id, static_cast<int>(m_CRC), m_clipOrder));
+					return true;
 				}
-
-
-				m_id = nID;
-
-				Log(StrF(_T("Found duplicate clip in db, Id: %d, ParentId: %d crc: %d, NewOrder: %f, GroupOrder %f, Ret: %d, GroupRet: %d, SQL: %s"), 
-										nID, m_parentId, m_CRC, m_clipOrder, m_clipGroupOrder, ret, groupRet, sql));
-
-				return true;
 			}
 		}
 	}
-	CATCH_SQLITE_EXCEPTION_AND_RETURN(false)
+	CATCH_SQLITE_EXCEPTION
 
 	int removeStickySettingClipId = -1;
 
@@ -850,29 +809,26 @@ bool CClip::AddToDB(bool bCheckForDuplicates)
 	return bResult;
 }
 
-// if a duplicate exists, set recset to the duplicate and return true
-int CClip::FindDuplicate()
+// CRC 仅筛选候选，同一校验值可能对应多条不同内容。
+int CClip::FindDuplicate(long long& maxDataId)
 {
 	try
 	{
-		//If they are allowing duplicates still check 
-		//the last copied item
-		if(CGetSetOptions::m_bAllowDuplicates)
+		const bool recentOnly = CGetSetOptions::m_bAllowDuplicates != FALSE;
+		const int recentId = recentOnly ? m_lastAddedID : -1;
+		if (recentOnly && (CGetSetOptions::m_allowBackToBackDuplicates ||
+			recentId < 0 || m_CRC != m_LastAddedCRC))
+			return -1;
+
+		const auto sql = ClipDuplicate::CandidateSql(static_cast<int>(m_CRC), recentId);
+		const bool adjustCrc = CGetSetOptions::GetAdjustClipsForCRC() != FALSE;
+		auto q = theApp.m_db.execQuery(sql.c_str());
+		while (!q.eof())
 		{
-			if (CGetSetOptions::m_allowBackToBackDuplicates == FALSE)
-			{
-				if (m_CRC == m_LastAddedCRC)
-					return m_lastAddedID;
-			}
-		}
-		else
-		{
-			CppSQLite3Query q = theApp.m_db.execQueryEx(_T("SELECT lID FROM Main WHERE CRC = %d"), m_CRC);
-				
-			if(q.eof() == false)
-			{
-				return q.getIntField(_T("lID"));
-			}
+			const int candidateId = q.getIntField(0);
+			if (DuplicateFormatsEqual(m_Formats, candidateId, adjustCrc, maxDataId))
+				return candidateId;
+			q.nextRow();
 		}
 	}
 	CATCH_SQLITE_EXCEPTION
@@ -884,69 +840,21 @@ int CClip::FindDuplicate()
 
 DWORD CClip::GenerateCRC()
 {
-	CClipFormat* pCF;
+	CCrc32Dynamic crc;
 	DWORD dwCRC = 0xFFFFFFFF;
-
-	CCrc32Dynamic *pCrc32 = new CCrc32Dynamic;
-	if(pCrc32)
+	const bool adjustCrc = CGetSetOptions::GetAdjustClipsForCRC() != FALSE;
+	for (INT_PTR i = 0; i < m_Formats.GetSize(); ++i)
 	{
-		//Generate a CRC value for all copied data
-
-		INT_PTR size = m_Formats.GetSize();
-		for(int i = 0; i < size ; i++)
-		{
-			pCF = & m_Formats.ElementAt(i);
-			
-			const unsigned char *Data = (const unsigned char *)GlobalLock(pCF->m_hgData);
-			if(Data)
-			{
-				if (CGetSetOptions::GetAdjustClipsForCRC())
-				{
-					//Try and remove known things that change in rtf (word and outlook)
-					if (pCF->m_cfType == theApp.m_RTFFormat)
-					{
-						CStringA CStringData((char*)Data);
-
-						//In word and outlook I was finding that data in the \\datastore section was always changing, remove this for the crc check
-						RemoveRTFSection(CStringData, "{\\*\\datastore");
-
-						//In word and outlook rsid values are always changing, remove these for the crc check
-						DeleteParamFromRTF(CStringData, "\\rsid", true);
-						DeleteParamFromRTF(CStringData, "\\insrsid", true);
-						DeleteParamFromRTF(CStringData, "\\mdispDef1", false);
-
-						pCrc32->GenerateCrc32((const LPBYTE)CStringData.GetBuffer(), (DWORD)CStringData.GetLength(), dwCRC);
-					}
-					else
-					{
-						//i've seen examble where the text size was 10 but the data size was 20, leading to random crc values
-						//try and only check the crc for the actual text
-						int dataLength = (int)GlobalSize(pCF->m_hgData);
-						if (pCF->m_cfType == CF_TEXT)
-						{
-							dataLength = min(dataLength, ((int)strlen((char*)Data) + 1));
-						}
-						else if (pCF->m_cfType == CF_UNICODETEXT)
-						{
-							dataLength = min(dataLength, (((int)wcslen((wchar_t*)Data) + 1) * 2));
-						}
-						pCrc32->GenerateCrc32((const LPBYTE)Data, (DWORD)dataLength, dwCRC);
-					}
-				}
-				else
-				{
-					pCrc32->GenerateCrc32((const LPBYTE)Data, (DWORD)GlobalSize(pCF->m_hgData), dwCRC);
-				}
-			}
-			GlobalUnlock(pCF->m_hgData);
-		}
-
-		dwCRC = ~dwCRC;
-
-		delete pCrc32;
+		const auto& format = m_Formats.ElementAt(i);
+		LockedFormat input(format.m_hgData);
+		if (!input.data)
+			continue;
+		std::string scratch;
+		const auto bytes = ClipDuplicate::ComparableData(input.Bytes(),
+			DuplicateDataKind(format.m_cfType), adjustCrc, scratch);
+		crc.GenerateCrc32(reinterpret_cast<const BYTE*>(bytes.data()), bytes.size(), dwCRC);
 	}
-
-	return dwCRC;
+	return ~dwCRC;
 }
 
 // assigns m_ID
@@ -994,48 +902,30 @@ bool CClip::AddToMainTable()
 
 bool CClip::ModifyMainTable()
 {
-	bool bRet = false;
 	try
 	{
-		m_Desc.Replace(_T("'"), _T("''"));
-		m_csQuickPaste.Replace(_T("'"), _T("''"));
-
-		CString sql;
-		sql.Format(_T("UPDATE Main SET lShortCut = %d, ")
-			_T("mText = '%s', ")
-			_T("lParentID = %d, ")
-			_T("lDontAutoDelete = %d, ")
-			_T("QuickPasteText = '%s', ")
-			_T("clipOrder = ?, ")
-			_T("clipGroupOrder = ?, ")
-			_T("globalShortCut = %d, ")
-			_T("stickyClipOrder = ?, ")
-			_T("stickyClipGroupOrder = ?, ")
-			_T("MoveToGroupShortCut = %d, ")
-			_T("GlobalMoveToGroupShortCut = %d ")
-			_T("WHERE lID = %d;"), 
-			m_shortCut, 
-			m_Desc, 
-			m_parentId, 
-			m_dontAutoDelete, 
-			m_csQuickPaste,
-			m_globalShortCut,
-			m_moveToGroupShortCut,
-			m_globalMoveToGroupShortCut,
-			m_id);
-
-		CppSQLite3Statement statement = theApp.m_db.compileStatement(sql);
-		statement.bind(1, m_clipOrder);
-		statement.bind(2, m_clipGroupOrder);
-		statement.bind(3, m_stickyClipOrder);
-		statement.bind(4, m_stickyClipGroupOrder);
-		statement.execDML();
-
-		bRet = true;
+		auto stmt = theApp.m_db.compileStatement(
+			_T("UPDATE Main SET lShortCut = ?, mText = ?, lParentID = ?, lDontAutoDelete = ?, ")
+			_T("QuickPasteText = ?, clipOrder = ?, clipGroupOrder = ?, globalShortCut = ?, ")
+			_T("stickyClipOrder = ?, stickyClipGroupOrder = ?, MoveToGroupShortCut = ?, ")
+			_T("GlobalMoveToGroupShortCut = ? WHERE lID = ?;"));
+		stmt.bind(1, m_shortCut);
+		stmt.bind(2, m_Desc.GetString());
+		stmt.bind(3, m_parentId);
+		stmt.bind(4, m_dontAutoDelete);
+		stmt.bind(5, m_csQuickPaste.GetString());
+		stmt.bind(6, m_clipOrder);
+		stmt.bind(7, m_clipGroupOrder);
+		stmt.bind(8, static_cast<int>(m_globalShortCut));
+		stmt.bind(9, m_stickyClipOrder);
+		stmt.bind(10, m_stickyClipGroupOrder);
+		stmt.bind(11, m_moveToGroupShortCut);
+		stmt.bind(12, static_cast<int>(m_globalMoveToGroupShortCut));
+		stmt.bind(13, m_id);
+		stmt.execDML();
+		return true;
 	}
 	CATCH_SQLITE_EXCEPTION_AND_RETURN(false)
-
-	return bRet;
 }
 
 bool CClip::ModifyDescription()
@@ -1095,6 +985,56 @@ bool CClip::AddToDataTable()
 	CATCH_SQLITE_EXCEPTION_AND_RETURN(false)
 		
 	return true;
+}
+
+bool CClip::MoveInList(int groupId, const std::wstring& orderScope, bool up, bool toEdge, int previousId, bool& renumbered)
+{
+	const bool grouped = groupId >= 0;
+	double& stickyOrder = grouped ? m_stickyClipGroupOrder : m_stickyClipOrder;
+	const bool sticky = stickyOrder != INVALID_STICKY;
+	try
+	{
+		int neighbor;
+		double value = 0;
+		ListQuery::Move move;
+		{
+			const auto sql = toEdge ? ListQuery::MoveEdgeSql(orderScope, m_id, grouped, sticky, up)
+				: ListQuery::MoveNeighborsSql(orderScope, m_id, grouped, sticky, up);
+			auto rows = theApp.m_db.execQuery(sql.c_str());
+			if (rows.eof())
+				return false;
+			neighbor = rows.getIntField(0);
+			if (neighbor == m_id)
+				return false;
+			const double nearest = rows.getFloatField(1, ListQuery::NullOrder);
+			rows.nextRow();
+			std::optional<double> next;
+			if (!rows.eof())
+				next = rows.getFloatField(1, ListQuery::NullOrder);
+			move = ListQuery::PlanMove(neighbor, toEdge ? -1 : previousId, nearest, next, up, sticky, value);
+		}
+		if (move == ListQuery::Move::Skip)
+			return false;
+		if (move == ListQuery::Move::Renumber)
+		{
+			const auto sql = ListQuery::RenumberMoveSql(groupId, sticky, m_id, neighbor, up, orderScope);
+			if (theApp.m_db.execDML(sql.c_str()) == 0)
+				return false;
+			renumbered = true;
+			return true;
+		}
+
+		const auto sql = L"UPDATE Main SET " + ListQuery::OrderColumn(grouped, sticky) + L" = ? WHERE lID = ?";
+		auto stmt = theApp.m_db.compileStatement(sql.c_str());
+		stmt.bind(1, value);
+		stmt.bind(2, m_id);
+		if (stmt.execDML() != 1)
+			return false;
+		double& normalOrder = grouped ? m_clipGroupOrder : m_clipOrder;
+		(sticky ? stickyOrder : normalOrder) = value;
+		return true;
+	}
+	CATCH_SQLITE_EXCEPTION_AND_RETURN(false)
 }
 
 bool CClip::MoveSelection(const ARRAY& ids, int parentId, const CString& visibleFilter, bool moveUp)
@@ -1187,7 +1127,8 @@ int CClip::GetExistingTopStickyClipId(int parentId)
 	{
 		if (parentId < 0)
 		{
-			CppSQLite3Query q = theApp.m_db.execQuery(_T("SELECT lID FROM Main WHERE stickyClipOrder <> -(2147483647) ORDER BY stickyClipOrder DESC LIMIT 1"));
+			CppSQLite3Query q = theApp.m_db.execQuery(_T("SELECT lID FROM Main WHERE stickyClipOrder <> -(2147483647) " )
+				_T("ORDER BY stickyClipOrder DESC, bIsGroup ASC, clipOrder DESC, lID ASC LIMIT 1"));
 			if (q.eof() == false)
 			{
 				existingTopClipId = q.getIntField(_T("lID"));
@@ -1195,7 +1136,8 @@ int CClip::GetExistingTopStickyClipId(int parentId)
 		}
 		else
 		{
-			CppSQLite3Query q = theApp.m_db.execQueryEx(_T("SELECT lID FROM Main WHERE lParentID = %d AND stickyClipGroupOrder <> -(2147483647) ORDER BY stickyClipGroupOrder DESC LIMIT 1"), parentId);
+			CppSQLite3Query q = theApp.m_db.execQueryEx(_T("SELECT lID FROM Main WHERE lParentID = %d AND stickyClipGroupOrder <> -(2147483647) ")
+				_T("ORDER BY stickyClipGroupOrder DESC, bIsGroup ASC, clipGroupOrder DESC, lID ASC LIMIT 1"), parentId);
 			if (q.eof() == false)
 			{
 				existingTopClipId = q.getIntField(_T("lID"));
@@ -1297,19 +1239,6 @@ void CClip::MakeLatestGroupOrder()
 	}
 }
 
-void CClip::MakeLastOrder()
-{
-	m_clipOrder = GetNewLastOrder(-1, m_id);
-}
-
-void CClip::MakeLastGroupOrder()
-{
-	if (m_parentId > -1)
-	{
-		m_clipGroupOrder = GetNewLastOrder(m_parentId, m_id);
-	}
-}
-
 double CClip::GetNewOrder(int parentId, int clipId)
 {
 	double newOrder = 0;
@@ -1343,41 +1272,6 @@ double CClip::GetNewOrder(int parentId, int clipId)
 	CATCH_SQLITE_EXCEPTION
 
 	return newOrder;
-}
-
-double CClip::GetNewLastOrder(int parentId, int clipId)
-{
-	double newOrder = 0;
-	double existingMinOrder = 0;
-	CString existingDesc = _T("");
-
-	try
-	{
-		if (parentId < 0)
-		{
-			CppSQLite3Query q = theApp.m_db.execQuery(_T("SELECT clipOrder, mText FROM Main where clipOrder notnull ORDER BY clipOrder ASC LIMIT 1"));
-			if (q.eof() == false)
-			{
-				existingMinOrder = q.getFloatField(_T("clipOrder"));
-				existingDesc = q.getStringField(_T("mText"));
-				newOrder = existingMinOrder - 1;
-			}
-		}
-		else
-		{
-			CppSQLite3Query q = theApp.m_db.execQueryEx(_T("SELECT clipGroupOrder, mText FROM Main WHERE lParentID = %d AND clipGroupOrder notnull ORDER BY clipGroupOrder ASC LIMIT 1"), parentId);
-			if (q.eof() == false)
-			{
-				existingMinOrder = q.getFloatField(_T("clipGroupOrder"));
-				newOrder = existingMinOrder - 1;
-			}
-		}
-
-		Log(StrF(_T("GetLastOrder, Id: %d, parentId: %d, CurrentMin: %f, CurrentDesc: %s, NewMax: %f"), clipId, parentId, existingMinOrder, existingDesc, newOrder));
-	}
-	CATCH_SQLITE_EXCEPTION
-
-		return newOrder;
 }
 
 BOOL CClip::LoadMainTable(int id)

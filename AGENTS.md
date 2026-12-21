@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Ditto — Windows clipboard manager (MFC C++ desktop app, Unicode C++17). Every clipboard entry lands in local SQLite (`Ditto.db`), searchable paste list on Ctrl+`, TCP paste to peers ("friends"), ChaiScript hooks, add-ins.
+Ditto — Windows clipboard manager (MFC C++ desktop app, Unicode C++17). Every clipboard entry lands in local SQLite (`Ditto.db`), searchable paste list on Ctrl+`, TCP paste to peers ("friends").
 
 ## Build & verify
 
@@ -21,7 +21,6 @@ Ditto — Windows clipboard manager (MFC C++ desktop app, Unicode C++17). Every 
 - Clipboard chain: `src/CP_Main.cpp` entry, `ClipboardViewer.cpp`/`CopyThread.cpp` capture, `Clip.cpp` model, `CF_*Aggregator.cpp` per-format aggregation.
 - History DB: schema creation/migration lives in `src/DatabaseUtilities.cpp`.
 - Network paste (plaintext LAN, trusted networks only): `src/Server.cpp`, `src/Client.cpp` (`ServerDefines.h`), friend UI in `Friend*`/`OptionFriends*`. Wire rule: grow `CSendInfo` by tail only, keep `CSendInfoV1` byte-identical; sizes derive in `RecieveSocket.cpp`, never hard-coded. Integrity is MD5 (V1 `CSendInfoV1`) + SHA-256 (V2 `CSendInfo.m_sha256`), SHA-256 preferred with MD5 fallback.
-- Scripting: `DittoChaiScript.cpp`, `ChaiScriptOnCopy.cpp`, `ChaiScriptXml.cpp`.
 - List UI: `QListCtrl*` files; settings dialogs: `Adv*`, `Option*` files.
 - Settings: extend `CGetSetOptions` (`src/Options.h/.cpp`) with a `Get*`/`Set*` pair + static cache + control in the matching `Option*.cpp`/`Adv*.cpp` dialog. Persist via `GetProfileLong/String`/`SetProfile*` only (`GetProfileData` asserts in ini mode). Ini filename/fallback chain: `GetIniFileName` / `LoadSettings` in `src/Options.cpp`.
 - Theming: `src/Theme.h/.cpp` loads `Debug/Themes/`; derive tokens via the `ThemeColorMath.h` seam. Odd/even rows stay plain theme values; selection walks from the accent-subtle mix toward accent until 1.25:1 separation (`kMinSeparation`, `src/Theme.cpp:692`) from surface and both row colours; text-on-accent picks by WCAG contrast.

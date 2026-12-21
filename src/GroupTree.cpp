@@ -173,10 +173,17 @@ bool CGroupTree::DoActionClipProperties()
 	return false;
 }
 
+void CGroupTree::RefreshThemeColors()
+{
+	const auto& theme = CGetSetOptions::m_Theme;
+	const bool docked = (GetStyle() & TVS_FULLROWSELECT) != 0;
+	SetBkColor(docked ? theme.GetTokenSnapshot().surfaceBase : theme.GroupTreeBG());
+	SetTextColor(docked ? theme.GetTokenSnapshot().textPrimary : theme.GroupTreeText());
+}
+
 void CGroupTree::FillTree()
-{	
-	this->SetBkColor(CGetSetOptions::m_Theme.GroupTreeBG());
-	this->SetTextColor(CGetSetOptions::m_Theme.GroupTreeText());
+{
+	RefreshThemeColors();
 
 	DeleteAllItems();
 	m_bSendAllready = false;

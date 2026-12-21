@@ -8,6 +8,7 @@
 #include "AlphaBlend.h"
 #include "Sqlite\CppSQLite3.h"
 #include <vector>
+#include <string>
 #include <list>
 #include <map>
 #include <afxmt.h>
@@ -56,10 +57,10 @@ public:
     bool m_bHasShortCut;
     bool m_bHasParent;
     CString m_QuickPaste;
-	double m_clipOrder;
-	double m_clipGroupOrder;
-	double m_stickyClipOrder;
-	double m_stickyClipGroupOrder;
+	double m_clipOrder = 0;
+	double m_clipGroupOrder = 0;
+	double m_stickyClipOrder = INVALID_STICKY;
+	double m_stickyClipGroupOrder = INVALID_STICKY;
 	__int64 m_dateCopied;
 	__int64 m_datePasted;
 
@@ -74,7 +75,9 @@ struct CListQueryContext
 	int parentId = -1;
 	bool active = false;
 	bool countReady = false;
+	bool suppressFocusFallback = false;
 	int firstPageCount = 0;
+	int pageSize = 0;
 };
 
 struct CListExtraDataRequest
@@ -131,7 +134,7 @@ public:
     // m_DittoWindow.m_dpi directly (T11 owns DittoWindow/DPI files).
     int DpiScale(int x);
     // Accelerator notifications are applied on the UI thread.
-    void RefreshListAccelerators(BOOL bCreate);
+    void RefreshListAccelerators(BOOL bCreate, const std::vector<CAccel>* records = nullptr);
     // Same-class PreTranslateMessage type-to-search path (QPasteWnd.cpp:3191).
     bool IsSearchFocused();
 
@@ -141,12 +144,10 @@ private:
     CAlphaBlend m_Alpha;
 	//CEditWithButton m_search;
 	CSymbolEdit m_search;
-    CFont m_SearchFont;
     bool m_bHideWnd;
     CString m_strSQLSearch;
 	CString m_strSearch;
     CGroupStatic m_stGroup;
-    CFont m_groupFont;
     CString m_Title;
 	// Declared before the group tree on purpose: the tree gets re-parented into
 	// the sidebar, and members are destroyed in reverse declaration order, so the
@@ -172,6 +173,7 @@ public:
     CQPasteWndThread m_thread;
 	CQPasteWndThread m_extraDataThread;
 	std::vector<CMainTable> m_listItems;
+	std::vector<CAccel> m_pendingAcceleratorRecords;
 
 	ListRequest::State m_requests;
 	CListQueryContext m_query;
@@ -196,6 +198,8 @@ public:
 	CAccel m_timerAction;
 	__int64 m_lastDbWrite;
 	bool m_pendingRefresh;
+	bool m_applyingSelectionRestore = false;
+	bool m_userSelectionChangedDuringRequest = false;
 	DWORD m_lastNonActiveMouseMove;
 
     void RefreshNc();
@@ -270,7 +274,6 @@ public:
 	bool DoActionToggleDescriptionWordWrap();
 	bool DoActionApplyLastSearch();
 	bool DoActionToggleSearchMethod();
-	bool DoActionPasteScript(CString scriptGuid);
 	bool DoActionMoveSelectionUp();
 	bool DoModifierActiveActionSelectionUp();
 	bool DoModifierActiveActionSelectionDown();
@@ -290,7 +293,6 @@ public:
 	bool DoClipCompare();
 	bool DoSelectLeftSideCompare();
 	bool DoSelectRightSideAndDoCompare();
-	bool DoExportToQRCode();
 	bool DoExportToTextFile();
 	bool DoExportToGoogleTranslate();
 	bool DoExportToWebSearch();
@@ -298,10 +300,9 @@ public:
 	bool DoPasteAsImage();
 	bool DoExportToBitMapFile();
 	bool DoSaveCurrentClipboard();
-	bool DoMoveClipDown();
-	bool DoMoveClipUp();
-	bool DoMoveClipTOP();
-	bool DoMoveClipLast();
+	int OrderGroupId() const;
+	void SortCachedClips(ARRAY& ids, bool reload = false);
+	bool DoMoveClip(bool up, bool toEdge = false);
 	bool DoFilterOnSelectedClip();
 	bool DoPasteUpperCase();
 	bool DoPasteCamelCase();
@@ -342,6 +343,7 @@ public:
 	void RefreshScrollBarColors();
 	// Refresh all theme colors (caption, scrollbars, etc.)
 	void RefreshThemeColors();
+	void UpdateThemeFonts();
 	bool DoActionEmailToAttachContent();
 	bool DoActionSlugify();
 	bool DoCopySelection();
@@ -398,6 +400,7 @@ protected:
     afx_msg void OnMenuProperties();
     afx_msg void OnClose();
     afx_msg void OnBegindrag(NMHDR *pNMHDR, LRESULT *pResult);
+	afx_msg void OnListItemChanged(NMHDR *pNMHDR, LRESULT *pResult);
     afx_msg void OnSysKeyDown(UINT nChar, UINT nRepCnt, UINT nFlags);
     afx_msg void GetDispInfo(NMHDR *pNMHDR, LRESULT *pResult);
     afx_msg void OnFindItem(NMHDR *pNMHDR, LRESULT *pResult);
@@ -429,7 +432,6 @@ protected:
     afx_msg void OnMenuSenttoFriendTwelve();
     afx_msg void OnMenuSenttoFriendTwo();
     afx_msg void OnMenuSenttoFriendone();
-    afx_msg void OnMenuSenttoPromptforip();
     afx_msg void OnMenuGroupsMovetogroup();
     afx_msg void OnMenuPasteplaintextonly();
     afx_msg void OnMenuHelp();
@@ -492,9 +494,7 @@ protected:
     afx_msg void OnMenuNewclip();
     afx_msg void OnUpdateMenuEdititem(CCmdUI *pCmdUI);
     afx_msg void OnUpdateMenuNewclip(CCmdUI *pCmdUI);
-    afx_msg void OnAddinSelect(UINT id);
 	afx_msg void OnCustomSendToFriend(UINT idIn);
-	afx_msg void OnChaiScriptPaste(UINT idIn);
     afx_msg LRESULT OnSelectAll(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnShowHideScrollBar(WPARAM wParam, LPARAM lParam);
 	afx_msg LRESULT OnUpdateScrollBar(WPARAM wParam, LPARAM lParam);
@@ -511,7 +511,6 @@ protected:
 	
 public:
 	afx_msg void OnQuickoptionsShowintaskbar();
-	afx_msg void OnMenuViewasqrcode();
 	afx_msg void OnExportExporttotextfile();
 	afx_msg void OnCompareCompare();
 	afx_msg void OnCompareSelectleftcompare();

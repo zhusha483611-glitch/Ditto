@@ -88,7 +88,6 @@
 		<Item English_Text = "Make Last Sticky Clip" ID = "32879">Premakni zadnji lepljivi izrezek</Item>	
 		<Item English_Text = "Remove Sticky Setting" ID = "32880">Odstrani nastavitev lepljivega</Item>
 		<Item English_Text = "Import/Export" ID = "-1">Uvozi/Izvozi</Item>	
-		<Item English_Text = "View as QRCode" ID = "32887">Prikaži kot QR kodo></Item>	
 		<Item English_Text = "Export Clip(s) to Text File" ID = "32889">Izvozi izrezke v besedilno datoteko</Item>	
 		//Added 12/17/16
 		<Item English_Text = "Special Paste" ID = "-1">Posebno lepljenje</Item>			
@@ -275,16 +274,13 @@
 		<Item English_Text = "Network Password" ID = "2054">Omrežno geslo</Item>
 		<Item English_Text = "If you are receiving clips from computers where your network password does not match, enter additional network passwords separated by commas" ID = "2055">Če prejemate izrezka iz računalnikov, kjer je vaše omrežno geslo neustrezno, vnesite dodatna omrežna gesla in jih ločite z vejicami</Item>
 		<Item English_Text = "Receive Passwords" ID = "2056">Gesla za prejemanje</Item>
-		<Item English_Text = "If Send All Copies is selected then all copies from this computer will be sent to the other computer.  If that is not selected then it will just be in the right click menu to send a copy to that computer." ID = "2057">Če je izbrana možnost Pošlji vse izrezka, bodo vsi izrezki iz tega računalnika poslane drugemu računalniku. Če ta možnosti ni izbrana, potem bo v meniju desnega miškinega klika za pošiljanje na kopije temu računalniku.</Item>
 		<Item English_Text = "Log Send Receive Commands" ID = "1042">Beleži ukaze za pošiljanje in prejemanje</Item>
 		<Item English_Text = "Friends" ID = "-1" PropertyPage = "true">Prijatelji</Item>
 		//Added in 9-11-09
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies">Pošlji vse izrezka</Item>
         	<Item English_Text = "IP/Name" ID = "IP_Name">IP/Ime</Item>
         	<Item English_Text = "Descriptions" ID = "Descriptions">Opis</Item>
 	</Ditto_Options_Friends>
 	<Ditto_Options_Friends_Detail>
-		<Item English_Text = "Send All Copies to this friend" ID = "1015">Temu prijatelju pošlji vse izrezka</Item>
 		<Item English_Text = "IP/Name" ID = "2052">IP/Ime</Item>
 		<Item English_Text = "Description" ID = "2053">Opis</Item>
 		<Item English_Text = "Friend Details" ID = "-1">Podrobnosti o prijatelju</Item>
@@ -384,7 +380,6 @@
 		
 		//New strings added in 3.17 2-28-10
 		<Item English_Text = "Search" ID = "Search">Poišči</Item>
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies">Pošlji vse kopije</Item>
         <Item English_Text = "IP/Name" ID = "IP_Name">IP/Ime</Item>
         <Item English_Text = "Descriptions" ID = "Descriptions">Opis</Item>
 		
@@ -548,7 +543,6 @@
 		<Item English_Text = "Select Left File For Compare" ID = "31">Izberi levo datoteko za primerjavo</Item>
 		<Item English_Text = "Select Right File And Do Compare" ID = "32">Izberi desno datoteko za primerjavo</Item>
 		<Item English_Text = "Export To Text File" ID = "33">Izvozi v besedilno datoteko</Item>
-		<Item English_Text = "Export To QR Code" ID = "34">Izvozi v QR kodo</Item>
 		<Item English_Text = "Export To Google Translate" ID = "35">Izvozi v Google Prevajalnik</Item>
 		<Item English_Text = "Export To Image File" ID = "36">Izvozi v slikovno datoteko</Item>
 		<Item English_Text = "Save Current Clipboard" ID = "37">Shrani trenutno odložišče</Item>

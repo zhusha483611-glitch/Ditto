@@ -89,7 +89,6 @@
 		<Item English_Text = "Make Last Sticky Clip" ID = "32879">하단 고정 클립 설정</Item>	
 		<Item English_Text = "Remove Sticky Setting" ID = "32880">고정 설정 제거</Item>
 		<Item English_Text = "Import/Export" ID = "-1">가져오기/내보내기</Item>	
-		<Item English_Text = "View as QRCode" ID = "32887">QR 코드로 보기</Item>	
 		<Item English_Text = "Export Clip(s) to Text File" ID = "32889">클립을 텍스트 파일로 내보내기</Item>	
 
 		//Added 12/17/16
@@ -288,7 +287,6 @@
 		<Item English_Text = "Group Password" ID = "2054">그룹 비밀번호</Item>
 		<Item English_Text = "If you are receiving clips from computers where your group password does not match, enter additional group passwords separated by commas" ID = "2055">그룹 비밀번호가 일치하지 않는 컴퓨터에서 클립을 수신할 경우, 추가 비밀번호를 쉼표로 구분하여 입력하세요.</Item>
 		<Item English_Text = "Receive Passwords" ID = "2056">비밀번호 수신</Item>
-		<Item English_Text = "If Send All Copies is selected then all copies from this computer will be sent to the other computer. If that is not selected then it will just be in the right click menu to send a copy to that computer." ID = "2057">'모든 복사본 전송' 선택 시 전체 전송, 미선택 시 우클릭 메뉴에서만 전송 가능</Item>
 		<Item English_Text = "Log Send Receive Commands" ID = "1042">송수신 로그 기록</Item>
 		<Item English_Text = "Friends" ID = "-1" PropertyPage = "true">친구</Item>
 		
@@ -300,7 +298,6 @@
 			
 	</Ditto_Options_Friends>
 	<Ditto_Options_Friends_Detail>
-		<Item English_Text = "Send All Copies to this friend" ID = "1015">이 친구에게 모든 복사본 보내기</Item>
 		<Item English_Text = "IP/Name" ID = "2052">IP/이름</Item>
 		<Item English_Text = "Description" ID = "2053">설명</Item>
 		<Item English_Text = "Friend Details" ID = "-1">친구 상세 정보</Item>
@@ -402,7 +399,6 @@
 
 		//New strings added in 3.17 2-28-10
 		<Item English_Text = "Search" ID = "Search">검색</Item>
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies">모든 복사본 전송</Item>
 		<Item English_Text = "IP/Name" ID = "IP_Name">IP/이름</Item>
 		<Item English_Text = "Descriptions" ID = "Descriptions">설명</Item>
 
@@ -594,7 +590,6 @@
 		<Item English_Text = "Select Left File For Compare" ID = "31">비교용 왼쪽 파일 선택</Item>
 		<Item English_Text = "Select Right File And Do Compare" ID = "32">비교용 오른쪽 파일 선택 및 실행</Item>
 		<Item English_Text = "Export To Text File" ID = "33">텍스트 파일로 내보내기</Item>
-		<Item English_Text = "Export To QR Code" ID = "34">QR 코드로 내보내기</Item>
 		<Item English_Text = "Export To Google Translate" ID = "35">Google 번역으로 내보내기</Item>
 		<Item English_Text = "Export To Image File" ID = "36">이미지 파일로 내보내기</Item>
 		<Item English_Text = "Save Current Clipboard" ID = "37">현재 클립보드 저장</Item>

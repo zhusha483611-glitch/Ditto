@@ -7,7 +7,7 @@ public:
 	CCrc32Dynamic();
 	virtual ~CCrc32Dynamic();
 
-	DWORD GenerateCrc32(const LPBYTE lpbArray, DWORD dSize, DWORD &dwCrc32);
+	DWORD GenerateCrc32(const BYTE* lpbArray, SIZE_T dSize, DWORD &dwCrc32);
 
 protected:
 	inline void CalcCrc32(const BYTE byte, DWORD &dwCrc32) const;

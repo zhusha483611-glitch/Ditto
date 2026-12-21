@@ -36,6 +36,7 @@ public:
 public:
 
 	BOOL m_themeChanged;
+	bool m_themePreviewed = false;
 
 // Overrides
 	// ClassWizard generated virtual function overrides
@@ -74,6 +75,7 @@ protected:
 	afx_msg void OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureItemStruct);
 	afx_msg void OnNavSelect();
 	afx_msg void OnSize(UINT nType, int cx, int cy);
+	afx_msg LRESULT OnDpiChanged(WPARAM wParam, LPARAM lParam);
 	afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);
 	//}}AFX_MSG
 	DECLARE_MESSAGE_MAP()
@@ -89,6 +91,8 @@ protected:
 	CListBox m_nav;
 	CBrush m_navBg;
 	int m_navWidth;
+	int m_initialDpi = 96;
+	int m_layoutDpi = 96;
 	bool m_bNavCreated;
 
 	// Pre-widening rects recorded once in OnInitDialog. The nav offset is

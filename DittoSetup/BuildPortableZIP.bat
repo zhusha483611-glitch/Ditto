@@ -11,7 +11,6 @@ MkDir Ditto
 MkDir Ditto\Help
 MkDir Ditto\Language
 MkDir Ditto\Themes
-MkDir Ditto\Addins
 
 if "%2" == "bit64" goto bit64
 
@@ -19,7 +18,6 @@ copy ..\Release\Ditto.exe Ditto\Ditto.exe
 copy ..\Release\ICU_Loader.dll Ditto\ICU_Loader.dll
 copy ..\Release\z.dll Ditto\z.dll
 copy ..\Release\tinyxml2.dll Ditto\tinyxml2.dll
-copy ..\Release\Addins\*.dll Ditto\Addins\
 
 copy "%WINDIR%\SysWOW64\vcruntime140.dll" Ditto\vcruntime140.dll
 copy "%WINDIR%\SysWOW64\msvcp140.dll" Ditto\msvcp140.dll
@@ -33,7 +31,6 @@ copy ..\Release64\Ditto.exe Ditto\Ditto.exe
 copy ..\Release64\ICU_Loader.dll Ditto\ICU_Loader.dll
 copy ..\Release64\z.dll Ditto\z.dll
 copy ..\Release64\tinyxml2.dll Ditto\tinyxml2.dll
-copy ..\Release64\Addins\*.dll Ditto\Addins\
 
 copy "%WINDIR%\System32\vcruntime140.dll" Ditto\vcruntime140.dll
 copy "%WINDIR%\System32\vcruntime140_1.dll" Ditto\vcruntime140_1.dll

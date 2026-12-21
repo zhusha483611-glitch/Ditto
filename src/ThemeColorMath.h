@@ -12,6 +12,10 @@
 #include <windows.h>
 #include <cmath>
 
+// Text.Primary is audited to the design's stricter WCAG 7:1 target. This is
+// diagnostic only; theme colours are never rewritten to satisfy the audit.
+constexpr double kPrimaryTextAuditMinContrast = 7.0;
+
 // min/max as used here are macros under MSVC's windows.h but absent under
 // MinGW, so the clamping is spelled out to compile in both.
 inline BYTE ClampByte(int value)

@@ -854,12 +854,12 @@ void CTheme::AuditContrast(const CString& csThemeName)
 		const TCHAR* label;
 		COLORREF fg;
 		COLORREF bg;
-		double minRatio;	// WCAG AA for the size this pair is actually used at
+		double minRatio;	// Audit threshold for this token pair
 	};
 
 	const Pair pairs[] =
 	{
-		{ _T("Text.Primary on Surface.Base"),         m_textPrimary,       m_surfaceBase,       4.5 },
+		{ _T("Text.Primary on Surface.Base"),         m_textPrimary,       m_surfaceBase,       kPrimaryTextAuditMinContrast },
 		{ _T("Text.Secondary on Surface.Base"),       m_textSecondary,     m_surfaceBase,       4.5 },
 		{ _T("Text.Disabled on Surface.Base"),        m_textDisabled,      m_surfaceBase,       3.0 },
 		{ _T("Text.OnAccent on Accent.Default"),      m_textOnAccent,      m_accentDefault,     4.5 },
@@ -893,7 +893,7 @@ void CTheme::AuditContrast(const CString& csThemeName)
 	}
 
 	if (nFail == 0)
-		csMsg.Format(_T("[theme]   all %d pairs pass WCAG AA\r\n"), nCount);
+		csMsg.Format(_T("[theme]   all %d pairs pass audit thresholds\r\n"), nCount);
 	else
 		csMsg.Format(_T("[theme]   %d of %d pairs below the threshold\r\n"), nFail, nCount);
 

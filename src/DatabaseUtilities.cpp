@@ -13,6 +13,19 @@
 #include "..\Shared\TextConvert.h"
 using namespace nsPath;
 
+
+static bool IsSqliteLockError(int errorCode)
+{
+	const int primary = errorCode & 0xff;
+	return primary == SQLITE_BUSY || primary == SQLITE_LOCKED;
+}
+
+static void RethrowSqliteLockError(CppSQLite3Exception& error)
+{
+	if (IsSqliteLockError(error.errorCode()))
+		throw;
+}
+
 static void OptimizeDatabase(CppSQLite3DB& database)
 {
 	try
@@ -21,7 +34,16 @@ static void OptimizeDatabase(CppSQLite3DB& database)
 	}
 	catch (CppSQLite3Exception& error)
 	{
+		if (IsSqliteLockError(error.errorCode()))
+			throw;
 		Log(StrF(_T("SQLite statistics maintenance failed: %s"), error.errorMessage()));
+	}
+	catch (const ClipOrder::SqliteError& error)
+	{
+		if (IsSqliteLockError(error.Result()))
+			throw;
+		Log(StrF(_T("SQLite statistics maintenance failed: %s"),
+			CTextConvert::Utf8ToUnicode(CStringA(error.what()))));
 	}
 	catch (const std::exception& error)
 	{
@@ -114,7 +136,13 @@ BOOL CheckDBExists(CString csDBPath)
 	}
 	else
 	{
-		if (ValidDB(csDBPath) == FALSE)
+		const DatabaseValidationResult validation = ValidateDB(csDBPath);
+		if (validation == DatabaseValidationResult::Busy)
+		{
+			// Another process owns the database. Never rename or replace it.
+			return FALSE;
+		}
+		if (validation == DatabaseValidationResult::Invalid)
 		{
 			//Db existed but was bad
 			CString csMarkAsBad;
@@ -249,7 +277,7 @@ void ReOrderStickyClips(int parentID, CppSQLite3DB& db)
 	CATCH_SQLITE_EXCEPTION
 }
 
-BOOL ValidDB(CString csPath, BOOL bUpgrade)
+DatabaseValidationResult ValidateDB(CString csPath, BOOL bUpgrade)
 {
 	try
 	{
@@ -270,7 +298,7 @@ BOOL ValidDB(CString csPath, BOOL bUpgrade)
 		}
 		catch (CppSQLite3Exception& e)
 		{
-			e.errorCode();
+			RethrowSqliteLockError(e);
 		}
 
 		try
@@ -279,7 +307,7 @@ BOOL ValidDB(CString csPath, BOOL bUpgrade)
 		}
 		catch (CppSQLite3Exception& e)
 		{
-			e.errorCode();
+			RethrowSqliteLockError(e);
 		}
 
 		//This was added later so try to add each time and catch the exception here
@@ -292,7 +320,7 @@ BOOL ValidDB(CString csPath, BOOL bUpgrade)
 		}
 		catch (CppSQLite3Exception& e)
 		{
-			e.errorCode();
+			RethrowSqliteLockError(e);
 		}
 
 		//This was added later so try to add each time and catch the exception here
@@ -302,7 +330,7 @@ BOOL ValidDB(CString csPath, BOOL bUpgrade)
 		}
 		catch (CppSQLite3Exception& e)
 		{
-			e.errorCode();
+			RethrowSqliteLockError(e);
 
 			db.execDML(_T("CREATE TABLE CopyBuffers(")
 				_T("lID INTEGER PRIMARY KEY AUTOINCREMENT, ")
@@ -317,7 +345,7 @@ BOOL ValidDB(CString csPath, BOOL bUpgrade)
 		}
 		catch (CppSQLite3Exception& e)
 		{
-			e.errorCode();
+			RethrowSqliteLockError(e);
 
 			db.execDML(_T("CREATE TABLE MainDeletes(")
 				_T("clipID INTEGER,")
@@ -338,7 +366,7 @@ BOOL ValidDB(CString csPath, BOOL bUpgrade)
 		}
 		catch (CppSQLite3Exception& e)
 		{
-			e.errorCode();
+			RethrowSqliteLockError(e);
 		}
 
 		try
@@ -347,6 +375,7 @@ BOOL ValidDB(CString csPath, BOOL bUpgrade)
 		}
 		catch (CppSQLite3Exception& e)
 		{
+			RethrowSqliteLockError(e);
 			db.execDML(_T("ALTER TABLE Main ADD clipOrder REAL"));
 			db.execDML(_T("ALTER TABLE Main ADD clipGroupOrder REAL"));
 
@@ -356,8 +385,6 @@ BOOL ValidDB(CString csPath, BOOL bUpgrade)
 			db.execDML(_T("CREATE INDEX Main_ClipGroupOrder on Main(clipGroupOrder DESC)"));
 
 			db.execDML(_T("DROP INDEX Main_Date"));
-
-			e.errorCode();
 		}
 
 		try
@@ -366,9 +393,8 @@ BOOL ValidDB(CString csPath, BOOL bUpgrade)
 		}
 		catch (CppSQLite3Exception& e)
 		{
+			RethrowSqliteLockError(e);
 			db.execDML(_T("ALTER TABLE Main ADD globalShortCut INTEGER"));
-
-			e.errorCode();
 		}
 
 		try
@@ -377,11 +403,10 @@ BOOL ValidDB(CString csPath, BOOL bUpgrade)
 		}
 		catch (CppSQLite3Exception& e)
 		{
+			RethrowSqliteLockError(e);
 			db.execDML(_T("ALTER TABLE Main ADD lastPasteDate INTEGER"));
 			db.execDML(_T("Update Main set lastPasteDate = lDate"));
 			db.execDMLEx(_T("Update Main set lastPasteDate = %d where lastPasteDate <= 0"), (int)CTime::GetCurrentTime().GetTime());
-
-			e.errorCode();
 		}
 
 		try
@@ -390,10 +415,9 @@ BOOL ValidDB(CString csPath, BOOL bUpgrade)
 		}
 		catch (CppSQLite3Exception& e)
 		{
+			RethrowSqliteLockError(e);
 			db.execDML(_T("ALTER TABLE Main ADD stickyClipOrder REAL"));
 			db.execDML(_T("ALTER TABLE Main ADD stickyClipGroupOrder REAL"));
-
-			e.errorCode();
 		}
 
 		try
@@ -403,10 +427,9 @@ BOOL ValidDB(CString csPath, BOOL bUpgrade)
 		}
 		catch (CppSQLite3Exception& e)
 		{
+			RethrowSqliteLockError(e);
 			db.execDML(_T("ALTER TABLE Main ADD MoveToGroupShortCut INTEGER"));
 			db.execDML(_T("ALTER TABLE Main ADD GlobalMoveToGroupShortCut INTEGER"));
-
-			e.errorCode();
 		}
 
 		ClipOrder::UpgradeSortSchema(db.GetHandle());
@@ -417,15 +440,30 @@ BOOL ValidDB(CString csPath, BOOL bUpgrade)
 		db.execDML(_T("CREATE INDEX IF NOT EXISTS Main_CRC on Main(CRC ASC)"));
 		OptimizeDatabase(db);
 	}
-	CATCH_SQLITE_EXCEPTION_AND_RETURN(FALSE)
+	catch (CppSQLite3Exception& error)
+	{
+		Log(StrF(_T("Database validation failed: %d - %s"), error.errorCode(), error.errorMessage()));
+		return IsSqliteLockError(error.errorCode()) ? DatabaseValidationResult::Busy : DatabaseValidationResult::Invalid;
+	}
+	catch (const ClipOrder::SqliteError& error)
+	{
+		Log(StrF(_T("Database sort migration failed: %d - %s"), error.Result(),
+			CTextConvert::Utf8ToUnicode(CStringA(error.what()))));
+		return IsSqliteLockError(error.Result()) ? DatabaseValidationResult::Busy : DatabaseValidationResult::Invalid;
+	}
 	catch (const std::exception& error)
 	{
 		Log(StrF(_T("Database sort migration failed: %s"),
 			CTextConvert::Utf8ToUnicode(CStringA(error.what()))));
-		return FALSE;
+		return DatabaseValidationResult::Invalid;
 	}
 
-		return TRUE;
+	return DatabaseValidationResult::Valid;
+}
+
+DatabaseValidationResult ValidDB(CString csPath, BOOL bUpgrade)
+{
+	return ValidateDB(csPath, bUpgrade);
 }
 
 BOOL BackupDB(CString dbPath, CString backupPath)
@@ -569,7 +607,8 @@ BOOL RestoreDB(CString backupPath)
 
 			gzclose(f);
 
-			if (ValidDB(tempPath, true))
+			const DatabaseValidationResult validation = ValidDB(tempPath, true);
+			if (validation == DatabaseValidationResult::Valid)
 			{
 				CString defaultDbPath = GetDefaultDBName();
 				CPath defaultDbPathPath(defaultDbPath);
@@ -597,6 +636,10 @@ BOOL RestoreDB(CString backupPath)
 				{
 					errorMessage.Format(_T("Failed to copy file %s to %s"), tempPath, newFullPath);
 				}
+			}
+			else if (validation == DatabaseValidationResult::Busy)
+			{
+				errorMessage = _T("The restored database is busy. Close the other Ditto instance and try again.");
 			}
 			else
 			{

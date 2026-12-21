@@ -14,6 +14,7 @@
 #include "Accels.h"
 #include "GdiImageDrawer.h"
 #include "DPI.h"
+#include <vector>
 
 #define NM_SEARCH_ENTER_PRESSED		WM_USER+0x100
 #define NM_RIGHT					WM_USER+0x101
@@ -105,6 +106,8 @@ public:
 	void SetNumberOfLinesPerRow(int nLines, bool force);
 	void GetSelectionIndexes(ARRAY &arr);
 	void GetSelectionItemData(ARRAY &arr);
+	bool GetSelectionItemData(ARRAY &arr, bool requireAll);
+	bool GetFirstSelectionItemData(int& id);
 	void RefreshVisibleRows();
 	void RefreshRow(int row);
 	void RemoveAllSelection();
@@ -128,6 +131,7 @@ public:
 	void SetShowIfClipWasPasted(BOOL val) { m_showIfClipWasPasted = val; }
 
 	void DestroyAndCreateAccelerator(BOOL bCreate, CppSQLite3DB &db);
+	void DestroyAndCreateAccelerator(BOOL bCreate, const std::vector<CAccel>& records);
 
 	bool PostEventLoadedCheckDescription(int updatedRow);
 	bool ShowFullDescription(bool bFromAuto = false, bool fromNextPrev = false);

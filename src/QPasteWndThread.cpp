@@ -78,6 +78,7 @@ void CQPasteWndThread::OnLoadItems(void *param)
 		std::vector<CMainTable> rows;
 		std::vector<ListRequest::Position> positions;
 		int count = 0;
+		bool countSucceeded = false;
 		try
 		{
 			if (request.kind == ListRequest::Kind::Count)
@@ -87,6 +88,7 @@ void CQPasteWndThread::OnLoadItems(void *param)
 				if (!accepts())
 					continue;
 				count = theApp.m_db.execScalar(query.countSql);
+				countSucceeded = true;
 			}
 			else if (request.kind == ListRequest::Kind::Page)
 			{
@@ -129,7 +131,12 @@ void CQPasteWndThread::OnLoadItems(void *param)
 			continue;
 		if (request.kind == ListRequest::Kind::Count)
 		{
-			::PostMessage(pasteWnd->m_hWnd, NM_SET_LIST_COUNT, request.generation, count);
+			// A failed COUNT must not publish the provisional value zero. Keep the
+			// loaded page and make one bounded retry on this generation.
+			if (countSucceeded)
+				::PostMessage(pasteWnd->m_hWnd, NM_SET_LIST_COUNT, request.generation, count);
+			else if (request.retryCount == 0)
+				pasteWnd->m_requests.QueueCount(1);
 		}
 		else if (request.kind == ListRequest::Kind::Page)
 		{
@@ -150,6 +157,26 @@ void CQPasteWndThread::OnLoadItems(void *param)
 		}
 		else
 		{
+			std::vector<int> loadedIds;
+			loadedIds.reserve(pasteWnd->m_listItems.size());
+			for (const CMainTable& row : pasteWnd->m_listItems)
+				loadedIds.push_back(row.m_lID);
+			const bool duplicateRow = ListRequest::HasPositionConflict(loadedIds, positions);
+			if (duplicateRow)
+			{
+				// A paste can reorder the database after this restore query began.
+				// Drop the stale cache and queue a fresh first page and restore under
+				// a new generation instead of introducing duplicate IDs.
+				const ListRequest::RestoreSnapshot pending = pasteWnd->m_requests.PendingRestore();
+				pasteWnd->m_requests.Invalidate(true);
+				pasteWnd->m_listItems.clear();
+				pasteWnd->m_query.countReady = false;
+				const int pageSize = pasteWnd->m_query.pageSize > 0 ? pasteWnd->m_query.pageSize : 32;
+				pasteWnd->m_requests.QueuePage(0, pageSize, true);
+				pasteWnd->m_requests.QueueCount();
+				pasteWnd->m_requests.QueueRestore(pending.ids, pending.focusId, pending.focusList);
+				continue;
+			}
 			std::vector<ListRequest::Position> loadedPositions;
 			for (size_t index = 0; index < positions.size(); ++index)
 			{
@@ -161,8 +188,8 @@ void CQPasteWndThread::OnLoadItems(void *param)
 				pasteWnd->m_listItems[position.index] = rows[index];
 				loadedPositions.push_back(position);
 			}
-			pasteWnd->m_requests.CompleteRestore(request.generation, std::move(loadedPositions));
-			::PostMessage(pasteWnd->m_hWnd, NM_REFRESH_ROW, request.generation, SelectionReady);
+			if (pasteWnd->m_requests.CompleteRestore(request.generation, std::move(loadedPositions)))
+				::PostMessage(pasteWnd->m_hWnd, NM_REFRESH_ROW, request.generation, SelectionReady);
 		}
 	}
 }
@@ -230,7 +257,14 @@ void CQPasteWndThread::OnLoadExtraData(void *param)
 		{
 			ATL::CCritSecLock csLock(pasteWnd->m_CritSection.m_sect);
 			if (IsCancelled() || !pasteWnd->m_requests.Accepts(request.generation))
+			{
+				if (found && format.m_hgData)
+				{
+					format.m_autoDeleteData = true;
+					format.Free();
+				}
 				continue;
+			}
 			if (found)
 			{
 				CF_DibTypeMap& cache = image ? pasteWnd->m_cf_dibCache : pasteWnd->m_cf_rtfCache;
@@ -257,11 +291,43 @@ void CQPasteWndThread::OnLoadExtraData(void *param)
 void CQPasteWndThread::OnLoadAccelerators(void *param)
 {
 	CQPasteWnd* pasteWnd = static_cast<CQPasteWnd*>(param);
+	std::vector<CAccel> records;
+	bool querySucceeded = true;
+	try
+	{
+		CppSQLite3Query clips = theApp.m_db.execQuery(_T("SELECT lID, lShortCut FROM Main WHERE lShortCut > 0"));
+		while (!clips.eof())
+		{
+			CAccel accel;
+			accel.Cmd = clips.getIntField(_T("lID"));
+			accel.Key = clips.getIntField(_T("lShortCut"));
+			accel.RefId = CHotKey::PASTE_OPEN_CLIP;
+			records.push_back(accel);
+			clips.nextRow();
+		}
+		CppSQLite3Query groups = theApp.m_db.execQuery(_T("SELECT lID, MoveToGroupShortCut FROM Main WHERE MoveToGroupShortCut > 0"));
+		while (!groups.eof())
+		{
+			CAccel accel;
+			accel.Cmd = groups.getIntField(_T("lID"));
+			accel.Key = groups.getIntField(_T("MoveToGroupShortCut"));
+			accel.RefId = CHotKey::MOVE_TO_GROUP;
+			records.push_back(accel);
+			groups.nextRow();
+		}
+	}
+	catch (CppSQLite3Exception& error)
+	{
+		querySucceeded = false;
+		Log(StrF(_T("Accelerator query failed: %d - %s"), error.errorCode(), error.errorMessage()));
+	}
 	ATL::CCritSecLock csLock(pasteWnd->m_CritSection.m_sect);
-	if (!IsCancelled())
+	if (!IsCancelled() && querySucceeded)
+	{
+		pasteWnd->m_pendingAcceleratorRecords = std::move(records);
 		::PostMessage(pasteWnd->m_hWnd, NM_REFRESH_ROW, pasteWnd->m_requests.Current(), ReloadAccelerators);
+	}
 }
-
 void CQPasteWndThread::OnUnloadAccelerators(void *param)
 {
 	CQPasteWnd* pasteWnd = static_cast<CQPasteWnd*>(param);

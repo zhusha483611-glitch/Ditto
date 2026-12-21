@@ -95,17 +95,6 @@ BOOL CAbout::OnInitDialog()
 
 	m_List.AddString(_T(""));
 
-	m_List.AddString(_T("Addins"));
-
-	//Show what addins are loaded
-	CStringArray arr;
-	theApp.m_Addins.AboutScreenText(arr);
-	INT_PTR count = arr.GetCount();
-	for(int i = 0; i < count; i++)
-	{
-		m_List.AddString(_T("    ") + arr[i]);
-	}
-
 	CRect rect;
 	GetClientRect(rect);
 	

@@ -920,13 +920,10 @@ void CSymbolEdit::SetDpiInfo(CDPI *dpi)
 	m_searchesButton.LoadStdImageDPI(m_windowDpi->GetDPI(), down_16, down_20, down_24, down_28, down_32, _T("PNG"));
 
 	// prompt text follows the app font ramp at the current dpi
-	if (AppFonts::Inst().Get(Font_Body) != NULL &&
-		AppFonts::Inst().Get(Font_Body)->GetSafeHandle() != NULL)
-	{
-		LOGFONT lf;
-		AppFonts::Inst().Get(Font_Body)->GetLogFont(&lf);
+	CFont* font = AppFonts::Inst().Get(Font_Body, m_windowDpi->GetDPI());
+	LOGFONT lf;
+	if (font != NULL && font->GetLogFont(&lf))
 		SetPromptFont(&lf, FALSE);
-	}
 
 	RecalcLayout();
 

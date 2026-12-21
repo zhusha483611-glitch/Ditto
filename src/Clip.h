@@ -11,6 +11,7 @@
 #include <afxole.h>
 #include <afxtempl.h>
 #include <memory>
+#include <string>
 #include "..\Shared\IClip.h"
 #include "Misc.h"
 
@@ -176,13 +177,12 @@ public:
 	bool ModifyDescription();	
 	void MakeLatestOrder();
 	void MakeLatestGroupOrder();
-	void MakeLastOrder();
-	void MakeLastGroupOrder();
 	void MakeStickyTop(int parentId);
 	void MakeStickyLast(int parentId);
 	bool RemoveStickySetting(int parentId);
 	BOOL LoadMainTable(int id);
 	DWORD GenerateCRC();
+	bool MoveInList(int groupId, const std::wstring& orderScope, bool up, bool toEdge, int previousId, bool& renumbered);
 	static bool MoveSelection(const ARRAY& ids, int parentId, const CString& visibleFilter, bool moveUp);
 	bool SaveFromEditWnd(BOOL bUpdateDesc);
 
@@ -206,7 +206,6 @@ public:
 	static void LoadTypes(int id, CClipTypes& types);
 
 	static double GetNewOrder(int parentId, int clipId);
-	double GetNewLastOrder(int parentId, int clipId);
 	static double GetNewTopSticky(int parentId, int clipId);
 	static double GetNewLastSticky(int parentId, int clipId);
 	static int GetExistingTopStickyClipId(int parentId);
@@ -219,7 +218,7 @@ public:
 protected:
 	bool AddToMainTable();
 	bool AddToDataTable();
-	int FindDuplicate();
+	int FindDuplicate(long long& maxDataId);
 
 	AddToDbStickyEnum::AddToDbSticky m_addToDbStickyEnum;
 };

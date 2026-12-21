@@ -89,7 +89,6 @@
 		<Item English_Text = "Make Last Sticky Clip" ID = "32879">Закріпити об’єкт останнім</Item>	
 		<Item English_Text = "Remove Sticky Setting" ID = "32880">Прибрати із закріплених</Item>
 		<Item English_Text = "Import/Export" ID = "-1">Імпорт/Експорт</Item>	
-		<Item English_Text = "View as QRCode" ID = "32887">Переглянути у вигляді QR-коду</Item>	
 		<Item English_Text = "Export Clip(s) to Text File" ID = "32889">Експортувати в текстовий файл</Item>	
 		
 		//Added 12/17/16
@@ -307,7 +306,6 @@
 		<Item English_Text = "Group Password" ID = "2054">Мережевий пароль</Item>
 		<Item English_Text = "If you are receiving clips from computers where your group password does not match, enter additional group passwords separated by commas" ID = "2055">Якщо мережевий пароль на комп’ютерах, від яких надходять об’єкти, не збігається з вашим, вкажіть додаткові мережеві паролі через кому.</Item>
 		<Item English_Text = "Receive Passwords" ID = "2056">Паролі на приймання</Item>
-		<Item English_Text = "If Send All Copies is selected then all copies from this computer will be sent to the other computer.  If that is not selected then it will just be in the right click menu to send a copy to that computer." ID = "2057">Якщо вибрано «Надсилати всі копії», усі копії з цього комп’ютера надсилатимуться на інший комп’ютер. Інакше копію можна буде надіслати з контекстного меню.</Item>
 		<Item English_Text = "Log Send Receive Commands" ID = "1042">Записувати в журнал команди надсилання й отримання</Item>
 		<Item English_Text = "Friends" ID = "-1" PropertyPage = "true">Друзі</Item>
 		
@@ -319,7 +317,6 @@
 			
 	</Ditto_Options_Friends>
 	<Ditto_Options_Friends_Detail>
-		<Item English_Text = "Send All Copies to this friend" ID = "1015">Надсилати всі копії</Item>
 		<Item English_Text = "IP/Name" ID = "2052">IP/Ім’я</Item>
 		<Item English_Text = "Description" ID = "2053">Опис</Item>
 		<Item English_Text = "Friend Details" ID = "-1">Відомості про друга</Item>
@@ -425,7 +422,6 @@
 		
 		//New strings added in 3.17 2-28-10
 		<Item English_Text = "Search" ID = "Search">Пошук</Item>
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies">Надіслати всі копії</Item>
         <Item English_Text = "IP/Name" ID = "IP_Name">IP/ім’я</Item>
         <Item English_Text = "Descriptions" ID = "Descriptions">Опис</Item>
 		
@@ -641,7 +637,6 @@
 		<Item English_Text = "Select Left File For Compare" ID = "31">Вибрати лівий файл для порівняння</Item>
 		<Item English_Text = "Select Right File And Do Compare" ID = "32">Вибрати правий файл і порівняти</Item>
 		<Item English_Text = "Export To Text File" ID = "33">Експорт у текстовий файл</Item>
-		<Item English_Text = "Export To QR Code" ID = "34">Експорт у QR-код</Item>
 		<Item English_Text = "Export To Google Translate" ID = "35">Надіслати в Google Перекладач</Item>
 		<Item English_Text = "Export To Image File" ID = "36">Експорт у файл зображення</Item>
 		<Item English_Text = "Save Current Clipboard" ID = "37">Зберегти поточний буфер обміну</Item>

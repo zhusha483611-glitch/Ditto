@@ -104,7 +104,6 @@ Source: ..\Release64\ICU_Loader.dll; DestDir: {app}; Flags: ignoreversion
 ; vcpkg shared libs (zlib, tinyxml2 ports), applocal-copied next to Ditto.exe by the build; filenames follow the ports and change if ports/baseline change
 Source: ..\Release64\z.dll; DestDir: {app}; Flags: ignoreversion
 Source: ..\Release64\tinyxml2.dll; DestDir: {app}; Flags: ignoreversion
-Source: ..\Release64\Addins\DittoUtil.dll; DestDir: {app}\Addins; Flags: ignoreversion
 
 ; "C:\Windows\sysnative" will be converted to "C:\Windows\System32"
 ; System32 stores a 64-bit DLL on x64 system

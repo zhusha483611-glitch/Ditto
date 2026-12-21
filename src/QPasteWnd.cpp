@@ -5,6 +5,7 @@
 #include "..\Shared\Tokenizer.h"
 #include ".\qpastewnd.h"
 #include "ActionEnums.h"
+#include "Accels.h"
 #include "CF_TextAggregator.h"
 #include "CF_UnicodeTextAggregator.h"
 #include "client.h"
@@ -28,10 +29,9 @@
 #include "SendMail.h"
 #include <algorithm>
 #include <map>
+#include <unordered_set>
 #include <signal.h>
-#include "CreateQRCodeImage.h"
 #include "ListLayoutMath.h"
-#include "QRCodeViewer.h"
 #include <tinyxml2.h>
 #include "XmlFileLoad.h"
 
@@ -137,6 +137,7 @@ BEGIN_MESSAGE_MAP(CQPasteWnd, CWndEx)
 	ON_COMMAND(ID_MENU_PROPERTIES, OnMenuProperties)
 	ON_WM_CLOSE()
 	ON_NOTIFY(LVN_BEGINDRAG, ID_LIST_HEADER, OnBegindrag)
+	ON_NOTIFY(LVN_ITEMCHANGED, ID_LIST_HEADER, OnListItemChanged)
 	ON_WM_SYSKEYDOWN()
 	ON_NOTIFY(LVN_GETDISPINFO, ID_LIST_HEADER, GetDispInfo)
 	ON_NOTIFY(LVN_ODFINDITEM, ID_LIST_HEADER, OnFindItem)
@@ -168,7 +169,6 @@ BEGIN_MESSAGE_MAP(CQPasteWnd, CWndEx)
 	ON_COMMAND(ID_MENU_SENTTO_FRIEND_TWELVE, OnMenuSenttoFriendTwelve)
 	ON_COMMAND(ID_MENU_SENTTO_FRIEND_TWO, OnMenuSenttoFriendTwo)
 	ON_COMMAND(ID_MENU_SENTTO_FRIENDONE, OnMenuSenttoFriendone)
-	ON_COMMAND(ID_MENU_SENTTO_PROMPTFORIP, OnMenuSenttoPromptforip)
 	ON_COMMAND(ID_MENU_GROUPS_MOVETOGROUP, OnMenuGroupsMovetogroup)
 	ON_COMMAND(ID_MENU_PASTEPLAINTEXTONLY, OnMenuPasteplaintextonly)
 	ON_COMMAND(ID_MENU_HELP, OnMenuHelp)
@@ -235,7 +235,6 @@ BEGIN_MESSAGE_MAP(CQPasteWnd, CWndEx)
 	ON_UPDATE_COMMAND_UI(ID_MENU_EDITITEM, OnUpdateMenuEdititem)
 	ON_UPDATE_COMMAND_UI(ID_MENU_NEWCLIP, OnUpdateMenuNewclip)
 	ON_WM_CTLCOLOR_REFLECT()
-	ON_COMMAND_RANGE(3000, 4000, OnAddinSelect)
 	ON_MESSAGE(NM_ALL_SELECTED, OnSelectAll)
 	ON_MESSAGE(NM_SHOW_HIDE_SCROLLBARS, OnShowHideScrollBar)
 	ON_MESSAGE(NM_UPDATE_SCROLLBAR, OnUpdateScrollBar)
@@ -250,7 +249,6 @@ BEGIN_MESSAGE_MAP(CQPasteWnd, CWndEx)
 	ON_COMMAND(ID_MENU_CONTAINSTEXTSEARCHONLY, OnMenuSimpleTextSearch)
 
 	ON_COMMAND(ID_QUICKOPTIONS_SHOWINTASKBAR, &CQPasteWnd::OnQuickoptionsShowintaskbar)
-	ON_COMMAND(ID_MENU_VIEWASQRCODE, &CQPasteWnd::OnMenuViewasqrcode)
 	ON_COMMAND(ID_EXPORT_EXPORTTOTEXTFILE, &CQPasteWnd::OnExportExporttotextfile)
 	ON_COMMAND(ID_COMPARE_COMPARE, &CQPasteWnd::OnCompareCompare)
 	ON_COMMAND(ID_COMPARE_SELECTLEFTCOMPARE, &CQPasteWnd::OnCompareSelectleftcompare)
@@ -331,7 +329,6 @@ BEGIN_MESSAGE_MAP(CQPasteWnd, CWndEx)
 	ON_UPDATE_COMMAND_UI(ID_IMPORT_IMPORTCOPIEDFILE, &CQPasteWnd::OnUpdateImportImportcopiedfile)
 	ON_UPDATE_COMMAND_UI(32775, &CQPasteWnd::OnUpdate32775)
 	ON_COMMAND_RANGE(CustomFriendStartId, (CustomFriendStartId + MaxCustomFriends + 1), OnCustomSendToFriend)
-	ON_COMMAND_RANGE(ChaiScriptMenuStartId, (ChaiScriptMenuStartId + MaxChaiScripts + 1), OnChaiScriptPaste)
 	ON_MESSAGE(WM_DPICHANGED, OnDpiChanged)
 	ON_COMMAND(ID_CLIPORDER_MOVETOLAST, &CQPasteWnd::OnCliporderMovetolast)
 	ON_UPDATE_COMMAND_UI(ID_CLIPORDER_MOVETOLAST, &CQPasteWnd::OnUpdateCliporderMovetolast)
@@ -529,10 +526,7 @@ int CQPasteWnd::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	}
 
 	m_alwaysOnToWarningStatic.Create(onTopMsg, WS_CHILD | SS_CENTERIMAGE | SS_NOTIFY, CRect(0, 0, 0, 0), this, ON_TOP_WARNING);
-	m_alwaysOnToWarningStatic.SetBkColor(CGetSetOptions::m_Theme.GetTokenSnapshot().accentSubtle);
-	m_alwaysOnToWarningStatic.SetTextColor(CGetSetOptions::m_Theme.GetTokenSnapshot().textPrimary);
 	m_alwaysOnToWarningStatic.SetToggleCursor(true);
-	m_alwaysOnToWarningStatic.SetFont(&m_groupFont);
 
 	m_noSearchResultsStatic.Create(onTopMsg, WS_CHILD, CRect(0, 0, 0, 0), this, ID_NO_SEARCH_RESULTS);
 
@@ -590,9 +584,12 @@ int CQPasteWnd::DpiScale(int x)
 	return m_DittoWindow.m_dpi.Scale(x);
 }
 
-void CQPasteWnd::RefreshListAccelerators(BOOL bCreate)
+void CQPasteWnd::RefreshListAccelerators(BOOL bCreate, const std::vector<CAccel>* records)
 {
-	m_lstHeader.DestroyAndCreateAccelerator(bCreate, theApp.m_db);
+	if (records)
+		m_lstHeader.DestroyAndCreateAccelerator(bCreate, *records);
+	else
+		m_lstHeader.DestroyAndCreateAccelerator(bCreate, theApp.m_db);
 }
 
 bool CQPasteWnd::IsSearchFocused()
@@ -674,19 +671,6 @@ void CQPasteWnd::LoadShortcuts()
 		}
 	}
 
-	for (auto& element : CGetSetOptions::m_pasteScripts.m_list)
-	{
-		for (int i = 0; i < 10; i++)
-		{
-			int a = CGetSetOptions::GetActionShortCutA(ActionEnums::PASTE_SCRIPT, i, element.m_guid);
-			if (a > 0)
-			{
-				int b = CGetSetOptions::GetActionShortCutB(ActionEnums::PASTE_SCRIPT, i, element.m_guid);
-				m_actions.AddAccel(ActionEnums::PASTE_SCRIPT, a, b, element.m_guid);
-			}
-		}
-	}
-
 	m_actions.AddAccel(ActionEnums::TOGGLEFILELOGGING, ACCEL_MAKEKEY('D', HOTKEYF_CONTROL), ACCEL_MAKEKEY('F', HOTKEYF_CONTROL));
 	m_actions.AddAccel(ActionEnums::TOGGLEOUTPUTDEBUGSTRING, ACCEL_MAKEKEY('D', HOTKEYF_CONTROL), ACCEL_MAKEKEY('O', HOTKEYF_CONTROL));
 
@@ -718,7 +702,7 @@ void CQPasteWnd::MoveControls()
 	int topOfListBox = 0;
 
 	int dpi = m_DittoWindow.m_dpi.GetDPI();
-	bool inGroupMode = (theApp.m_GroupID > 0 && m_bShowStarredClips == false);
+	bool inGroupMode = (theApp.m_GroupID >= 0 && m_bShowStarredClips == false);
 
 	if (inGroupMode)
 	{
@@ -1012,6 +996,7 @@ BOOL CQPasteWnd::HideQPasteWindow(bool releaseFocus, BOOL clearSearchData)
 		m_search.SetWindowText(_T(""));
 		m_bHandleSearchTextChange = true;
 		m_bShowStarredClips = false;
+		ApplyTypeFilter();
 
 		if (m_strSQLSearch.IsEmpty() == FALSE || m_pendingRefresh)
 		{
@@ -1021,7 +1006,9 @@ BOOL CQPasteWnd::HideQPasteWindow(bool releaseFocus, BOOL clearSearchData)
 				m_listItems.clear();
 				m_query.countReady = false;
 			}
+			m_applyingSelectionRestore = true;
 			m_lstHeader.SetItemCountEx(0);
+			m_applyingSelectionRestore = false;
 		}
 	}
 
@@ -1070,8 +1057,7 @@ BOOL CQPasteWnd::ShowQPasteWindow(BOOL bFillList)
 
 	Log(StrF(_T("Start - ShowQPasteWindow - Fill List: %d"), bFillList));
 
-	//Ensure we have the latest theme file, this checks the last write time so it doesn't read the file each time
-	CGetSetOptions::m_Theme.Load(CGetSetOptions::GetTheme(), false, true);
+	theApp.m_pMainFrame->ReloadActiveTheme();
 
 	SetCaptionColorActive(CGetSetOptions::m_bShowPersistent, theApp.GetConnectCV());
 	SetCaptionOn(CGetSetOptions::GetCaptionPos(), true, CGetSetOptions::m_Theme.GetCaptionSize(), CGetSetOptions::m_Theme.GetCaptionFontSize());
@@ -1143,7 +1129,7 @@ BOOL CQPasteWnd::OpenID(int id, CSpecialPasteOptions pasteOptions)
 
 	paste.m_bSendPaste = CGetSetOptions::m_bSendPasteMessageAfterSelection == TRUE ? true : false;
 	paste.m_pasteOptions = pasteOptions;
-	paste.m_pastedFromGroup = !m_bShowStarredClips && theApp.m_GroupID > 0;
+	paste.m_pastedFromGroup = OrderGroupId() >= 0;
 
 	paste.GetClipIDs().Add(id);
 
@@ -1178,7 +1164,8 @@ BOOL CQPasteWnd::OpenSelection(CSpecialPasteOptions pasteOptions)
 {
 	Log(_T("Start Open Selection"));
 	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+		return FALSE;
 
 	INT_PTR count = IDs.GetSize();
 
@@ -1196,7 +1183,7 @@ BOOL CQPasteWnd::OpenSelection(CSpecialPasteOptions pasteOptions)
 
 	paste.m_bSendPaste = CGetSetOptions::m_bSendPasteMessageAfterSelection == TRUE ? true : false;
 	paste.m_pasteOptions = pasteOptions;
-	paste.m_pastedFromGroup = !m_bShowStarredClips && theApp.m_GroupID > 0;
+	paste.m_pastedFromGroup = OrderGroupId() >= 0;
 
 
 	paste.GetClipIDs().Copy(IDs);
@@ -1274,12 +1261,13 @@ BOOL CQPasteWnd::NewGroup(bool bGroupSelection, int parentId)
 	if (!bGroupSelection)
 	{
 		theApp.m_FocusID = id; // focus on the new group
-		FillList();
+		FillList(_T(""), nullptr, id);
 		return TRUE;
 	}
 
 	CClipIDs IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+		return TRUE;
 	IDs.MoveTo(id);
 	theApp.EnterGroupID(id);
 	return TRUE;
@@ -1298,7 +1286,8 @@ LRESULT CQPasteWnd::OnListMoveSelectionToGroup(WPARAM wParam, LPARAM lParam)
 	if (groupId >= -1)
 	{
 		CClipIDs IDs;
-		m_lstHeader.GetSelectionItemData(IDs);
+		if (!m_lstHeader.GetSelectionItemData(IDs, true))
+			return TRUE;
 
 		IDs.MoveTo(groupId);
 		FillList(m_strSearch, &IDs);
@@ -1336,6 +1325,22 @@ LRESULT CQPasteWnd::OnReloadClipInUI(WPARAM wParam, LPARAM lParam)
 {
 	int clipId = (int)wParam;
 	int updateFlags = (int)lParam;
+	if (updateFlags & UPDATE_ORDER_QUERY_CHANGED)
+	{
+		if (theApp.m_bShowingQuickPaste)
+		{
+			ARRAY selectedIds;
+			if (m_lstHeader.GetSelectedCount() > 0)
+			{
+				if (!m_lstHeader.GetSelectionItemData(selectedIds, true))
+					return TRUE;
+				FillList(m_strSearch, &selectedIds);
+			}
+			else
+				FillList(m_strSearch);
+		}
+		return TRUE;
+	}
 
 	if (CGetSetOptions::m_maintainSearchView &&
 		m_strSearch != _T("") &&
@@ -1348,12 +1353,18 @@ LRESULT CQPasteWnd::OnReloadClipInUI(WPARAM wParam, LPARAM lParam)
 	if (updateFlags & UPDATE_AFTER_PASTE_SELECT_CLIP)
 	{
 		ARRAY ids;
-		m_lstHeader.GetSelectionItemData(ids);
-		if (ids.GetCount() == 0)
+		const int selectedCount = m_lstHeader.GetSelectedCount();
+		const bool resolved = m_lstHeader.GetSelectionItemData(ids, true);
+		if (selectedCount == 0)
 		{
 			ATL::CCritSecLock csLock(m_CritSection.m_sect);
 			if (!m_requests.HasPendingRestore())
 				ids.Add(clipId);
+		}
+		else if (!resolved)
+		{
+			m_lstHeader.RefreshVisibleRows();
+			return FALSE;
 		}
 		if (theApp.m_bShowingQuickPaste)
 			FillList(m_strSearch, ids.GetCount() > 0 ? &ids : nullptr);
@@ -1435,7 +1446,9 @@ LRESULT CQPasteWnd::OnRefreshView(WPARAM wParam, LPARAM lParam)
 			m_query.countReady = false;
 		}
 
+		m_applyingSelectionRestore = true;
 		m_lstHeader.SetItemCountEx(0);
+		m_applyingSelectionRestore = false;
 		UpdateStatus();
 
 		action = _T("Cleared Items");
@@ -1544,34 +1557,41 @@ BOOL CQPasteWnd::FillList(CString csSQLSearch, const ARRAY* restoreIds, int focu
 
 	ListRequest::RestoreSnapshot pendingRestore;
 	CString previousSql;
+	bool userSelectionChanged = false;
 	{
 		ATL::CCritSecLock csLock(m_CritSection.m_sect);
 		pendingRestore = m_requests.PendingRestore();
 		previousSql = m_query.sql;
+		userSelectionChanged = m_userSelectionChangedDuringRequest;
+		m_userSelectionChangedDuringRequest = false;
 		InvalidateListQuery();
 	}
 	const bool explicitRestore = restoreIds != nullptr || focusId > 0;
 	std::vector<int> selectedIds;
 	ARRAY currentSelection;
+	bool liveSelectionPresent = false;
 	if (restoreIds == nullptr)
 	{
+		// Capture only a live control selection here. The stale global focus is
+		// considered after the new SQL is known, so a pending restore wins.
+		liveSelectionPresent = m_lstHeader.GetSelectedCount() > 0;
 		m_lstHeader.GetSelectionItemData(currentSelection);
 		restoreIds = &currentSelection;
-		if (focusId <= 0)
-			focusId = theApp.m_FocusID;
-		if (currentSelection.GetCount() == 0 && focusId > 0)
-			currentSelection.Add(focusId);
 	}
 	for (INT_PTR index = 0; index < restoreIds->GetCount(); ++index)
 	{
 		if ((*restoreIds)[index] > 0)
 			selectedIds.push_back((*restoreIds)[index]);
 	}
-	if (focusId <= 0)
+	if (focusId <= 0 && currentSelection.GetCount() > 0)
 	{
 		const int caret = m_lstHeader.GetCaret();
 		if (caret >= 0)
-			focusId = static_cast<int>(m_lstHeader.GetItemData(caret));
+		{
+			const int caretId = static_cast<int>(m_lstHeader.GetItemData(caret));
+			if (caretId > 0)
+				focusId = caretId;
+		}
 	}
 
 	CString strFilter;
@@ -1610,7 +1630,6 @@ BOOL CQPasteWnd::FillList(CString csSQLSearch, const ARRAY* restoreIds, int focu
 		}
 
 		m_stGroup.SetWindowText(theApp.m_GroupText);
-	}
 
 	CRect crRect;
 	GetClientRect(crRect);
@@ -1718,7 +1737,6 @@ BOOL CQPasteWnd::FillList(CString csSQLSearch, const ARRAY* restoreIds, int focu
 			std::wstring((LPCTSTR)strFilter), m_typeFilter).c_str());
 	}
 
-	//Format the count and select sql queries for the thread
 	countSql = CString(ListQuery::BuildCountSql(
 		std::wstring((LPCTSTR)IsDistinct),
 		std::wstring((LPCTSTR)dataJoin),
@@ -1727,14 +1745,23 @@ BOOL CQPasteWnd::FillList(CString csSQLSearch, const ARRAY* restoreIds, int focu
 	sql = CString(ListQuery::BuildPageSql(
 		std::wstring((LPCTSTR)IsDistinct),
 		std::wstring((LPCTSTR)dataJoin),
-		std::wstring((LPCTSTR)strFilter),
-		std::wstring((LPCTSTR)csSort)).c_str());
+		std::wstring((LPCTSTR)strFilter), std::wstring((LPCTSTR)csSort)).c_str());
 
-	if (!explicitRestore && selectedIds.empty() && focusId <= 0 && previousSql == sql)
+	if (!explicitRestore && !liveSelectionPresent && selectedIds.empty() && focusId <= 0 && previousSql == sql &&
+		(!pendingRestore.ids.empty() || pendingRestore.focusId > 0))
 	{
 		selectedIds = pendingRestore.ids;
 		focusId = pendingRestore.focusId;
 		focusList = focusList || pendingRestore.focusList;
+	}
+	else if (!explicitRestore && !liveSelectionPresent && selectedIds.empty() && focusId <= 0 &&
+		!userSelectionChanged)
+	{
+		// Only use the process-wide focus after pending state and live rows have
+		// been ruled out.
+		focusId = theApp.m_FocusID;
+		if (focusId > 0)
+			selectedIds.push_back(focusId);
 	}
 
 	{
@@ -1744,17 +1771,20 @@ BOOL CQPasteWnd::FillList(CString csSQLSearch, const ARRAY* restoreIds, int focu
 		m_query.countSql = countSql;
 		m_query.filter = strFilter;
 		m_query.sort = csSort;
-		m_query.parentId = !m_bShowStarredClips && theApp.m_GroupID > 0 ? theApp.m_GroupID : -1;
+		m_query.parentId = OrderGroupId();
 		m_query.active = true;
 		m_query.countReady = false;
+		m_query.suppressFocusFallback = userSelectionChanged;
 		m_query.firstPageCount = 0;
-		m_requests.QueuePage(0, m_lstHeader.GetCountPerPage() + 2, true);
+		m_query.pageSize = m_lstHeader.GetCountPerPage() + 2;
+		m_requests.QueuePage(0, m_query.pageSize, true);
 		m_requests.QueueCount();
 		m_requests.QueueRestore(selectedIds, focusId, focusList);
 	}
-
 	m_noSearchResults = false;
+	m_applyingSelectionRestore = true;
 	m_lstHeader.SetItemCount(0);
+	m_applyingSelectionRestore = false;
 	m_lstHeader.RefreshVisibleRows();
 
 	m_thread.FireLoadItems();
@@ -1795,17 +1825,8 @@ void CQPasteWnd::ShowRightClickMenu()
 			pp.y = rc.bottom;
 		}
 
-		theApp.m_Addins.AddPrePasteAddinsToMenu(cmSubMenu);
 
 		SetFriendChecks(cmSubMenu);
-
-		CString specialPaste("Special Paste");
-		int nPos = -1;
-		CMenu* sendToMenu = CMultiLanguage::GetMenuPos(cmSubMenu, specialPaste, nPos, TRUE);
-		if (sendToMenu != NULL)
-		{
-			CGetSetOptions::m_pasteScripts.AddToMenu(sendToMenu, &m_actions);
-		}
 
 		AddShowStarredClipsMenuItem(cmSubMenu);
 
@@ -2210,6 +2231,7 @@ void CQPasteWnd::SetLinesPerRow(int lines, bool force, bool resetListCount)
 			Indexs.Add(0);
 		}
 		listCount = m_lstHeader.GetItemCount();
+		m_applyingSelectionRestore = true;
 		m_lstHeader.SetItemCountEx(0);
 	}
 
@@ -2228,6 +2250,7 @@ void CQPasteWnd::SetLinesPerRow(int lines, bool force, bool resetListCount)
 		m_lstHeader.SetItemCountEx(listCount);
 		m_lstHeader.SetListPos(Indexs[0]);
 		m_lstHeader.RefreshVisibleRows();
+		m_applyingSelectionRestore = false;
 	}
 }
 
@@ -2287,31 +2310,29 @@ void CQPasteWnd::UpdateFont()
 	CGetSetOptions::GetFont(lf);
 	lf.lfHeight = m_DittoWindow.m_dpi.Scale(lf.lfHeight);
 	m_lstHeader.SetLogFont(lf);
+	UpdateThemeFonts();
+}
 
-	// search box and statics use the app font ramp (plan section 4.2)
-	AppFonts::Inst().Init(m_DittoWindow.m_dpi.GetDPI(), AppFonts::SnapshotFontFamily());
-
-	m_SearchFont.DeleteObject();
-	m_SearchFont.CreateFontIndirect(&AppFonts::Inst().BodyLogFont());
-	m_search.SetFont(&m_SearchFont);
-	m_search.SetPromptFont(m_SearchFont);
-
-	m_GroupTree.SetFont(&m_SearchFont);
-
-	LOGFONT lfCaption;
-	AppFonts::Inst().Get(Font_Caption)->GetLogFont(&lfCaption);
-	lfCaption.lfUnderline = FALSE;
-
-	m_groupFont.DeleteObject();
-	m_groupFont.CreateFontIndirect(&lfCaption);
-	m_stGroup.SetFont(&m_groupFont);
+void CQPasteWnd::UpdateThemeFonts()
+{
+	const UINT dpi = m_DittoWindow.m_dpi.GetDPI();
+	CFont* body = AppFonts::Inst().Get(Font_Body, dpi);
+	CFont* caption = AppFonts::Inst().Get(Font_Caption, dpi);
+	m_search.SetFont(body);
+	if (body != NULL)
+		m_search.SetPromptFont(*body);
+	m_GroupTree.SetFont(body);
+	m_stGroup.SetFont(caption);
+	m_alwaysOnToWarningStatic.SetFont(caption);
 	const auto& tokens = CGetSetOptions::m_Theme.GetTokenSnapshot();
+	m_alwaysOnToWarningStatic.SetBkColor(tokens.accentSubtle);
+	m_alwaysOnToWarningStatic.SetTextColor(tokens.textPrimary);
 	m_stGroup.SetBkColor(tokens.surfaceBase);
 	m_stGroup.SetTextColor(tokens.textSecondary);
 
 	m_noSearchResultsStatic.SetBkColor(tokens.surfaceBase);
 	m_noSearchResultsStatic.SetTextColor(tokens.textSecondary);
-	m_noSearchResultsStatic.SetFont(&m_SearchFont);
+	m_noSearchResultsStatic.SetFont(body);
 
 	m_lstHeader.CreateSmallFont();
 }
@@ -2417,7 +2438,11 @@ void CQPasteWnd::OnMenuQuickpropertiesSettoneverautodelete()
 {
 	CWaitCursor wait;
 	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+	{
+		m_lstHeader.RefreshVisibleRows();
+		return;
+	}
 
 	INT_PTR count = IDs.GetSize();
 
@@ -2437,7 +2462,11 @@ void CQPasteWnd::OnMenuQuickpropertiesAutodelete()
 {
 	CWaitCursor wait;
 	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+	{
+		m_lstHeader.RefreshVisibleRows();
+		return;
+	}
 
 	INT_PTR count = IDs.GetSize();
 
@@ -2457,7 +2486,11 @@ void CQPasteWnd::OnMenuQuickpropertiesRemovehotkey()
 {
 	CWaitCursor wait;
 	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+	{
+		m_lstHeader.RefreshVisibleRows();
+		return;
+	}
 
 	INT_PTR count = IDs.GetSize();
 
@@ -2480,7 +2513,11 @@ void CQPasteWnd::OnQuickpropertiesRemovequickpaste()
 {
 	CWaitCursor wait;
 	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+	{
+		m_lstHeader.RefreshVisibleRows();
+		return;
+	}
 
 	INT_PTR count = IDs.GetSize();
 
@@ -2571,12 +2608,6 @@ void CQPasteWnd::OnMenuSenttoFriendone()
 	SendToFriendbyPos(0, _T(""));
 }
 
-void CQPasteWnd::OnMenuSenttoPromptforip()
-{
-	// TODO: Add your command handler code here
-
-}
-
 void CQPasteWnd::OnMenuGroupsMovetogroup()
 {
 	this->DoAction(ActionEnums::MOVE_CLIP_TO_GROUP);
@@ -2651,7 +2682,11 @@ void CQPasteWnd::OnMenuExport()
 		return;
 	}
 
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+	{
+		m_lstHeader.RefreshVisibleRows();
+		return;
+	}
 	lCount = IDs.GetSize();
 	if (lCount <= 0)
 	{
@@ -2803,7 +2838,12 @@ BOOL CQPasteWnd::SendToFriendbyPos(int nPos, CString override_IP_Host)
 		return FALSE;
 	}
 
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+	{
+		m_lstHeader.RefreshVisibleRows();
+		m_bHideWnd = true;
+		return FALSE;
+	}
 	count = IDs.GetSize();
 	if (count <= 0)
 	{
@@ -2973,7 +3013,13 @@ void CQPasteWnd::DeleteSelectedRows()
 	}
 
 
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+	{
+		// Owner-data rows can be selected before their IDs arrive. Keep the
+		// selection intact and let the visible rows finish loading.
+		m_lstHeader.RefreshVisibleRows();
+		return;
+	}
 	m_lstHeader.GetSelectionIndexes(Indexs);
 
 	DeleteClips(IDs, Indexs);
@@ -2981,15 +3027,31 @@ void CQPasteWnd::DeleteSelectedRows()
 
 bool CQPasteWnd::DeleteClips(CClipIDs& IDs, ARRAY& Indexs)
 {
+	if (Indexs.GetCount() > 0 && IDs.GetCount() < Indexs.GetCount())
+	{
+		m_lstHeader.RefreshVisibleRows();
+		return false;
+	}
 	std::vector<int> deletedIds;
+	std::unordered_set<int> deletedIdSet;
 	for (INT_PTR index = 0; index < IDs.GetCount(); ++index)
+	{
 		deletedIds.push_back(IDs[index]);
+		deletedIdSet.insert(IDs[index]);
+	}
 	ARRAY selection;
-	m_lstHeader.GetSelectionItemData(selection);
+	if (!m_lstHeader.GetSelectionItemData(selection, true))
+	{
+		// The selection changed while IDs were being collected or contains an
+		// owner-data row that has not loaded. Leave the query and selection alone
+		// so the user can retry after the row is available.
+		m_lstHeader.RefreshVisibleRows();
+		return false;
+	}
 	ARRAY remaining;
 	for (INT_PTR index = 0; index < selection.GetCount(); ++index)
 	{
-		if (std::find(deletedIds.begin(), deletedIds.end(), selection[index]) == deletedIds.end())
+		if (deletedIdSet.count(selection[index]) == 0)
 			remaining.Add(selection[index]);
 	}
 	{
@@ -3001,7 +3063,7 @@ bool CQPasteWnd::DeleteClips(CClipIDs& IDs, ARRAY& Indexs)
 			for (int row = 0; row < static_cast<int>(m_listItems.size()); ++row)
 			{
 				const int id = m_listItems[row].m_lID;
-				if (id <= 0 || std::find(deletedIds.begin(), deletedIds.end(), id) != deletedIds.end())
+				if (id <= 0 || deletedIdSet.count(id) != 0)
 					continue;
 				fallbackId = id;
 				if (row >= first)
@@ -3185,24 +3247,31 @@ BOOL CQPasteWnd::PreTranslateMessage(MSG* pMsg)
 		}
 		else if (pMsg->message == WM_CHAR)
 		{
-			if (pMsg->hwnd == m_lstHeader.m_hWnd)
+			const bool fromTypeToSearchWindow =
+				pMsg->hwnd == m_lstHeader.m_hWnd || pMsg->hwnd == m_sidebar.m_hWnd;
+			if (fromTypeToSearchWindow)
 			{
-				bool bStartNewSearch = (IsSearchFocused() == false);
-				TCHAR ch = (TCHAR)pMsg->wParam;
-				m_search.SetFocus();
-				CString csSearch;
-				if (bStartNewSearch == false)
+				const BYTE modifiers = CAccels::GetKeyStateModifiers();
+				const bool hasControlAltOrWin = (modifiers & (HOTKEYF_CONTROL | HOTKEYF_ALT | HOTKEYF_EXT)) != 0;
+				if (ditto::ui::ShouldTypeToSearch(static_cast<unsigned int>(pMsg->wParam), hasControlAltOrWin))
 				{
-					m_search.GetWindowText(csSearch);
+					bool bStartNewSearch = (IsSearchFocused() == false);
+					TCHAR ch = (TCHAR)pMsg->wParam;
+					m_search.SetFocus();
+					CString csSearch;
+					if (bStartNewSearch == false)
+					{
+						m_search.GetWindowText(csSearch);
+					}
+					csSearch += ch;
+					m_search.SetWindowText(csSearch);
+					int nLen = csSearch.GetLength();
+					m_search.SetSel(nLen, nLen);
+
+					OnSearchEditChange();
+
+					return TRUE;
 				}
-				csSearch += ch;
-				m_search.SetWindowText(csSearch);
-				int nLen = csSearch.GetLength();
-				m_search.SetSel(nLen, nLen);
-
-				OnSearchEditChange();
-
-				return TRUE;
 			}
 		}
 		break;
@@ -3359,9 +3428,6 @@ bool CQPasteWnd::DoAction(CAccel a)
 	case ActionEnums::EXPORT_TO_TEXT_FILE:
 		ret = DoExportToTextFile();
 		break;
-	case ActionEnums::EXPORT_TO_QR_CODE:
-		ret = DoExportToQRCode();
-		break;
 	case ActionEnums::EXPORT_TO_GOOGLE_TRANSLATE:
 		ret = DoExportToGoogleTranslate();
 		break;
@@ -3372,16 +3438,16 @@ bool CQPasteWnd::DoAction(CAccel a)
 		ret = DoSaveCurrentClipboard();
 		break;
 	case ActionEnums::MOVE_CLIP_DOWN:
-		ret = DoMoveClipDown();
+		ret = DoMoveClip(false);
 		break;
 	case ActionEnums::MOVE_CLIP_UP:
-		ret = DoMoveClipUp();
+		ret = DoMoveClip(true);
 		break;
 	case ActionEnums::MOVE_CLIP_TOP:
-		ret = DoMoveClipTOP();
+		ret = DoMoveClip(true, true);
 		break;
 	case ActionEnums::MOVE_CLIP_LAST:
-		ret = DoMoveClipLast();
+		ret = DoMoveClip(false, true);
 		break;
 	case ActionEnums::FILTER_ON_SELECTED_CLIP:
 		ret = DoFilterOnSelectedClip();
@@ -3575,9 +3641,6 @@ bool CQPasteWnd::DoAction(CAccel a)
 	case ActionEnums::TOGGLE_SEARCH_METHOD:
 		ret = DoActionToggleSearchMethod();
 		break;
-	case ActionEnums::PASTE_SCRIPT:
-		ret = DoActionPasteScript(a.RefData);
-		break;
 	case ActionEnums::PASTE_DONT_MOVE_CLIP:
 		ret = DoActionPasteDontMoveClip();
 		break;
@@ -3723,15 +3786,6 @@ bool CQPasteWnd::DoActionPastePosixifyPaths()
 {
 	CSpecialPasteOptions pasteOptions;
 	pasteOptions.m_PosixifyPaths = true;
-	OpenSelection(pasteOptions);
-
-	return true;
-}
-
-bool CQPasteWnd::DoActionPasteScript(CString scriptGuid)
-{
-	CSpecialPasteOptions pasteOptions;
-	pasteOptions.m_pasteScriptGuid = scriptGuid;
 	OpenSelection(pasteOptions);
 
 	return true;
@@ -4080,7 +4134,8 @@ bool CQPasteWnd::DoActionEditClip()
 	}
 
 	CClipIDs IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+		return false;
 
 	bool textOnly = false;
 	if (GetKeyState(VK_SHIFT) & 0x8000)
@@ -4159,6 +4214,7 @@ bool CQPasteWnd::DoModifierActiveActionMoveLast()
 bool CQPasteWnd::DoActionCancelFilter()
 {
 	m_bShowStarredClips = false;
+	ApplyTypeFilter();
 
 	FillList();
 
@@ -4243,23 +4299,17 @@ bool CQPasteWnd::DoActionClipProperties()
 	{
 		m_bHideWnd = false;
 
-		ARRAY IDs, Indexes;
-		m_lstHeader.GetSelectionItemData(IDs);
-		m_lstHeader.GetSelectionIndexes(Indexes);
-
-		INT_PTR size = IDs.GetSize();
-		if (size < 1)
+		int id = 0;
+		if (!m_lstHeader.GetFirstSelectionItemData(id))
 		{
 			return ret;
 		}
-
-		int id = IDs[0];
-		int row = Indexes[0];
-
-		if (id < 0)
+		POSITION selected = m_lstHeader.GetFirstSelectedItemPosition();
+		if (!selected)
 		{
 			return ret;
 		}
+		int row = m_lstHeader.GetNextSelectedItem(selected);
 
 		m_lstHeader.RemoveAllSelection();
 		m_lstHeader.SetSelection(row);
@@ -4336,7 +4386,8 @@ bool CQPasteWnd::DoActionMoveClipToGroup()
 			if (nGroup >= -1)
 			{
 				CClipIDs IDs;
-				m_lstHeader.GetSelectionItemData(IDs);
+				if (!m_lstHeader.GetSelectionItemData(IDs, true))
+					return true;
 
 				IDs.MoveTo(nGroup);
 				FillList(m_strSearch, &IDs);
@@ -4369,7 +4420,11 @@ bool CQPasteWnd::DoShowInTaskBar()
 bool CQPasteWnd::DoClipCompare()
 {
 	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+	{
+		m_lstHeader.RefreshVisibleRows();
+		return false;
+	}
 
 	if (IDs.GetCount() > 1)
 	{
@@ -4397,12 +4452,10 @@ bool CQPasteWnd::DoClipCompare()
 
 bool CQPasteWnd::DoSelectLeftSideCompare()
 {
-	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
-
-	if (IDs.GetCount() > 0)
+	int id = 0;
+	if (m_lstHeader.GetFirstSelectionItemData(id))
 	{
-		m_leftSelectedCompareId = IDs[0];
+		m_leftSelectedCompareId = id;
 
 		return true;
 	}
@@ -4418,13 +4471,9 @@ bool CQPasteWnd::DoSelectRightSideAndDoCompare()
 {
 	if (m_leftSelectedCompareId > 0)
 	{
-		ARRAY IDs;
-		m_lstHeader.GetSelectionItemData(IDs);
-
-		if (IDs.GetCount() > 0)
+		int rightId = 0;
+		if (m_lstHeader.GetFirstSelectionItemData(rightId))
 		{
-			int rightId = IDs[0];
-
 			if (!CGetSetOptions::m_bShowPersistent)
 			{
 				HideQPasteWindow(false, false);
@@ -4463,7 +4512,11 @@ bool CQPasteWnd::DoExportToTextFile()
 		return ret;
 	}
 
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+	{
+		m_lstHeader.RefreshVisibleRows();
+		return ret;
+	}
 	lCount = IDs.GetSize();
 	if (lCount <= 0)
 	{
@@ -4553,79 +4606,15 @@ bool CQPasteWnd::DoExportToTextFile()
 	return ret;
 }
 
-bool CQPasteWnd::DoExportToQRCode()
-{
-	bool ret = false;
-
-	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
-
-	if (IDs.GetCount() > 0)
-	{
-		int id = IDs[0];
-		CClip clip;
-		if (clip.LoadMainTable(id))
-		{
-			if (clip.LoadFormats(id, true))
-			{
-				CString clipText = clip.GetUnicodeTextFormat();
-
-				CString qrCodeUrl = CGetSetOptions::GetQRCodeUrl();
-				if (qrCodeUrl != "")
-				{
-					CString clipTextUrlEncoded = InternetEncode(clipText);
-
-					CString url = StrF(_T("%s%s"), qrCodeUrl, clipTextUrlEncoded);
-
-					Log(StrF(_T("Opening qr code url: %s"), url));
-
-					if (!CGetSetOptions::m_bShowPersistent)
-					{
-						HideQPasteWindow(false, false);
-					}
-					else if (CGetSetOptions::GetAutoHide())
-					{
-						MinMaxWindow(FORCE_MIN);
-					}
-
-					CHyperLink::GotoURL(url, SW_SHOW);
-				}
-				else
-				{
-					CCreateQRCodeImage p;
-					int imageSize = 0;
-					unsigned char* bitmapData = p.CreateImage(clipText, imageSize);
-
-					if (bitmapData != NULL)
-					{
-						QRCodeViewer* viewer = new QRCodeViewer();
-
-						LOGFONT lf;
-						CGetSetOptions::GetFont(lf);
-
-						viewer->CreateEx(this, bitmapData, imageSize, clip.Description(), m_lstHeader.GetRowHeight(), lf);
-						viewer->ShowWindow(SW_SHOW);
-
-						ret = true;
-					}
-				}
-			}
-		}
-	}
-
-	return ret;
-}
-
 bool CQPasteWnd::DoExportToGoogleTranslate()
 {
 	bool ret = false;
 
-	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
-
-	if (IDs.GetCount() > 0)
+	int firstSelectedId = 0;
+	const bool hasFirstSelectedId = m_lstHeader.GetFirstSelectionItemData(firstSelectedId);
+	if (hasFirstSelectedId)
 	{
-		int id = IDs[0];
+		int id = firstSelectedId;
 		CClip clip;
 		if (clip.LoadMainTable(id))
 		{
@@ -4672,12 +4661,11 @@ bool CQPasteWnd::DoExportToWebSearch()
 {
 	bool ret = false;
 
-	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
-
-	if (IDs.GetCount() > 0)
+	int firstSelectedId = 0;
+	const bool hasFirstSelectedId = m_lstHeader.GetFirstSelectionItemData(firstSelectedId);
+	if (hasFirstSelectedId)
 	{
-		int id = IDs[0];
+		int id = firstSelectedId;
 		CClip clip;
 		if (clip.LoadMainTable(id))
 		{
@@ -4754,124 +4742,73 @@ bool CQPasteWnd::DoSaveCurrentClipboard()
 	return true;
 }
 
-bool CQPasteWnd::DoMoveClipDown()
+int CQPasteWnd::OrderGroupId() const
 {
-	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
-
-	m_actions.m_handleRepeatKeys = true;
-
-	if (IDs.GetCount() > 0)
-	{
-		CListQueryContext query;
-		{
-			ATL::CCritSecLock csLock(m_CritSection.m_sect);
-			query = m_query;
-		}
-		if (CClip::MoveSelection(IDs, query.parentId, query.filter, false))
-			FillList(m_strSearch, &IDs);
-	}
-
-	return true;
+	return m_bShowStarredClips ? -1 : theApp.m_GroupID;
 }
 
-bool CQPasteWnd::DoMoveClipUp()
+void CQPasteWnd::SortCachedClips(ARRAY& ids, bool reload)
 {
-	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
-
-	m_actions.m_handleRepeatKeys = true;
-
-	if (IDs.GetCount() > 0)
-	{
-		CListQueryContext query;
-		{
-			ATL::CCritSecLock csLock(m_CritSection.m_sect);
-			query = m_query;
-		}
-		if (CClip::MoveSelection(IDs, query.parentId, query.filter, true))
-			FillList(m_strSearch, &IDs);
-	}
-
-	return true;
+	// A partial virtual-list cache cannot be sorted safely by row. Reload from
+	// the database and restore selection by clip ID for every order change.
+	UNREFERENCED_PARAMETER(reload);
+	CString search;
+	m_search.GetWindowText(search);
+	FillList(search, &ids);
 }
 
-bool CQPasteWnd::DoMoveClipLast()
+bool CQPasteWnd::DoMoveClip(bool up, bool toEdge)
 {
-	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
-
-	if (IDs.GetCount() > 0)
+	ARRAY ids;
+	if (!m_lstHeader.GetSelectionItemData(ids, true))
 	{
-		bool changed = false;
-		for (int i = 0; i < IDs.GetCount(); i++)
-		{
-			int id = IDs[i];
-			CClip clip;
-			if (clip.LoadMainTable(id))
-			{
-				if (!m_bShowStarredClips && theApp.m_GroupID > 0)
-				{
-					clip.MakeLastGroupOrder();
-				}
-				else
-				{
-					clip.MakeLastOrder();
-				}
-				changed = clip.ModifyMainTable() || changed;
-			}
-		}
+		m_lstHeader.RefreshVisibleRows();
+		return true;
+	}
+	if (ids.GetCount() == 0)
+		return true;
 
-		if (changed)
-			FillList(m_strSearch, &IDs);
+	m_actions.m_handleRepeatKeys = !toEdge;
+	CListQueryContext query;
+	{
+		ATL::CCritSecLock csLock(m_CritSection.m_sect);
+		query = m_query;
+	}
+	if (!query.active)
+		return true;
+
+	if (!toEdge)
+	{
+		if (CClip::MoveSelection(ids, query.parentId, query.filter, up))
+			SortCachedClips(ids, true);
+		return true;
 	}
 
-	return true;
-}
-
-bool CQPasteWnd::DoMoveClipTOP()
-{
-	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
-
-	if (IDs.GetCount() > 0)
+	bool moved = false;
+	bool renumbered = false;
+	int previousId = -1;
+	const bool forward = !up;
+	for (INT_PTR i = 0; i < ids.GetCount(); ++i)
 	{
-		bool changed = false;
-		for (INT_PTR i = IDs.GetCount(); i-- > 0;)
-		{
-			int id = IDs[i];
-			CClip clip;
-			if (clip.LoadMainTable(id))
-			{
-				if (!m_bShowStarredClips && theApp.m_GroupID > 0)
-				{
-					clip.MakeLatestGroupOrder();
-				}
-				else
-				{
-					clip.MakeLatestOrder();
-				}
-				changed = clip.ModifyMainTable() || changed;
-			}
-		}
-
-		if (changed)
-			FillList(m_strSearch, &IDs);
+		const int index = forward ? static_cast<int>(i) : static_cast<int>(ids.GetCount() - 1 - i);
+		const int id = ids[index];
+		CClip clip;
+		if (clip.LoadMainTable(id) &&
+			clip.MoveInList(query.parentId, std::wstring(query.filter), up, true, previousId, renumbered))
+			moved = true;
+		previousId = id;
 	}
-
+	if (moved)
+		SortCachedClips(ids, renumbered);
 	return true;
 }
 
 bool CQPasteWnd::DoFilterOnSelectedClip()
 {
 	bool ret = false;
-	ARRAY IDs, Indexes;
-	m_lstHeader.GetSelectionItemData(IDs);
-
-	INT_PTR size = IDs.GetSize();
-	if (size > 0)
+	int id = 0;
+	if (m_lstHeader.GetFirstSelectionItemData(id))
 	{
-		int id = IDs[0];
 
 		ATL::CCritSecLock csLock(m_CritSection.m_sect);
 		std::vector<CMainTable>::iterator iter = m_listItems.begin();
@@ -5119,7 +5056,11 @@ bool CQPasteWnd::OnToggleLastGroupToggle()
 bool CQPasteWnd::OnMakeTopSticky(bool forceSort)
 {
 	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+	{
+		m_lstHeader.RefreshVisibleRows();
+		return false;
+	}
 
 	if (IDs.GetCount() > 0)
 	{
@@ -5145,7 +5086,11 @@ bool CQPasteWnd::OnMakeTopSticky(bool forceSort)
 bool CQPasteWnd::OnMakeLastSticky()
 {
 	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+	{
+		m_lstHeader.RefreshVisibleRows();
+		return false;
+	}
 
 	if (IDs.GetCount() > 0)
 	{
@@ -5171,7 +5116,11 @@ bool CQPasteWnd::OnMakeLastSticky()
 bool CQPasteWnd::OnRemoveStickySetting()
 {
 	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+	{
+		m_lstHeader.RefreshVisibleRows();
+		return false;
+	}
 
 	if (IDs.GetCount() > 0)
 	{
@@ -5224,10 +5173,9 @@ bool CQPasteWnd::OnImportClip()
 
 bool CQPasteWnd::DoActionReplaceTopStickyClip()
 {
-	const int domain = m_bShowStarredClips || theApp.m_GroupID <= 0 ? -1 : theApp.m_GroupID;
+	const int domain = OrderGroupId();
 	ARRAY ids;
-	m_lstHeader.GetSelectionItemData(ids);
-	if (ids.GetCount() == 0)
+	if (!m_lstHeader.GetSelectionItemData(ids, true) || ids.GetCount() == 0)
 		return false;
 	const int topId = CClip::GetExistingTopStickyClipId(domain);
 	if (topId > 0)
@@ -5252,7 +5200,8 @@ bool CQPasteWnd::DoActionSaveCF_HDROP_FileData()
 	CString errorMessage;
 
 	CClipIDs IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+		return false;
 	ARRAY Indexs;
 	m_lstHeader.GetSelectionIndexes(Indexs);
 
@@ -5368,7 +5317,11 @@ bool CQPasteWnd::DoExportToBitMapFile()
 		return ret;
 	}
 
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+	{
+		m_lstHeader.RefreshVisibleRows();
+		return ret;
+	}
 	lCount = IDs.GetSize();
 	if (lCount <= 0)
 	{
@@ -5508,7 +5461,7 @@ void CQPasteWnd::OnClose()
 void CQPasteWnd::OnBegindrag(NMHDR* pNMHDR, LRESULT* pResult)
 {
 	CProcessPaste paste;
-	paste.m_pastedFromGroup = !m_bShowStarredClips && theApp.m_GroupID > 0;
+	paste.m_pastedFromGroup = OrderGroupId() >= 0;
 
 	if (CONTROL_PRESSED)
 	{
@@ -5521,7 +5474,12 @@ void CQPasteWnd::OnBegindrag(NMHDR* pNMHDR, LRESULT* pResult)
 
 	CClipIDs& clips = paste.GetClipIDs();
 
-	m_lstHeader.GetSelectionItemData(clips);
+	if (!m_lstHeader.GetSelectionItemData(clips, true))
+	{
+		m_lstHeader.RefreshVisibleRows();
+		*pResult = 0;
+		return;
+	}
 
 	if (clips.GetSize() <= 0)
 	{
@@ -5605,7 +5563,7 @@ void CQPasteWnd::GetDispInfo(NMHDR* pNMHDR, LRESULT* pResult)
 						cs += _T("<group>");
 					}
 
-					if (m_query.parentId > 0)
+					if (m_query.parentId >= 0)
 					{
 						if (m_listItems[pItem->iItem].m_stickyClipGroupOrder != INVALID_STICKY)
 						{
@@ -5901,9 +5859,9 @@ void CQPasteWnd::OnGetToolTipText(NMHDR* pNMHDR, LRESULT* pResult)
 				}
 			}
 
-			if (theApp.m_GroupID > 0)
+			if (OrderGroupId() >= 0)
 			{
-				int sticky = q.getIntField(_T("stickyClipGroupOrder"));
+				double sticky = q.getFloatField(_T("stickyClipGroupOrder"));
 				if (sticky != INVALID_STICKY)
 				{
 					clipData += "\r\n";
@@ -5912,7 +5870,7 @@ void CQPasteWnd::OnGetToolTipText(NMHDR* pNMHDR, LRESULT* pResult)
 			}
 			else
 			{
-				int sticky = q.getIntField(_T("stickyClipOrder"));
+				double sticky = q.getFloatField(_T("stickyClipOrder"));
 				if (sticky != INVALID_STICKY)
 				{
 					clipData += "\r\n";
@@ -6027,12 +5985,11 @@ void CQPasteWnd::OnShowGroupsBottom()
 	return;
 }
 
-// sql fragment restricting the list to one clip type (plan section 5.5);
-// types live in the Data table, links are a cheap description prefix match
+// 星标与类型可以叠加，侧栏只高亮当前优先显示的一个视图。
 void CQPasteWnd::ApplyTypeFilter()
 {
 	m_chipBar.SetActive(m_typeFilter);
-	m_sidebar.SetActiveView(ChipFilterToView(m_typeFilter));
+	m_sidebar.SetActiveView(ditto::ui::ActiveSidebarView(m_typeFilter, m_bShowStarredClips));
 }
 
 LRESULT CQPasteWnd::OnChipClicked(WPARAM wParam, LPARAM lParam)
@@ -6074,8 +6031,8 @@ LRESULT CQPasteWnd::OnSidebarViewClicked(WPARAM wParam, LPARAM lParam)
 		LeaveGroupForGlobalView();
 	}
 
-	m_typeFilter = view;
-	m_bShowStarredClips = false;
+	m_bShowStarredClips = view == VIEW_STARRED;
+	m_typeFilter = m_bShowStarredClips ? CHIP_ALL : view;
 	ApplyTypeFilter();
 	FillList(m_strSearch);
 
@@ -6093,8 +6050,7 @@ void CQPasteWnd::UpdateSidebarTreeDock()
 		}
 
 		m_GroupTree.ModifyStyle(TVS_HASLINES | TVS_LINESATROOT | TVS_HASBUTTONS, TVS_TRACKSELECT | TVS_FULLROWSELECT);
-		m_GroupTree.SetBkColor(CGetSetOptions::m_Theme.GetTokenSnapshot().surfaceBase);
-		m_GroupTree.SetTextColor(CGetSetOptions::m_Theme.GetTokenSnapshot().textPrimary);
+		m_GroupTree.RefreshThemeColors();
 
 		if (m_DittoWindow.m_dpi.GetDPI() > 0)
 			m_GroupTree.SetItemHeight(m_DittoWindow.m_dpi.Scale(22));
@@ -6412,7 +6368,9 @@ LRESULT CQPasteWnd::OnSetListCount(WPARAM wParam, LPARAM lParam)
 	int y = m_lstHeader.GetScrollPos(SB_VERT);
 	m_lstHeader.Scroll(CSize(-x, -y));
 
+	m_applyingSelectionRestore = true;
 	m_lstHeader.SetItemCountEx((int)lParam);
+	m_applyingSelectionRestore = false;
 
 	if ((int)lParam == 0 &&
 		(m_strSearch != _T("") || m_bShowStarredClips))
@@ -6432,7 +6390,8 @@ LRESULT CQPasteWnd::OnSetListCount(WPARAM wParam, LPARAM lParam)
 
 	{
 		ATL::CCritSecLock csLock(m_CritSection.m_sect);
-		if (!m_requests.HasRestore())
+		if (!m_requests.HasRestore() && !m_query.suppressFocusFallback &&
+			!m_userSelectionChangedDuringRequest)
 			SelectFocusID();
 	}
 	UpdateStatus(false);
@@ -6463,7 +6422,14 @@ LRESULT CQPasteWnd::OnRefeshRow(WPARAM wParam, LPARAM lParam)
 	}
 	if (listPos == CQPasteWndThread::ReloadAccelerators || listPos == CQPasteWndThread::ClearAccelerators)
 	{
-		RefreshListAccelerators(listPos == CQPasteWndThread::ReloadAccelerators);
+		std::vector<CAccel> records;
+		if (listPos == CQPasteWndThread::ReloadAccelerators)
+		{
+			ATL::CCritSecLock csLock(m_CritSection.m_sect);
+			records = std::move(m_pendingAcceleratorRecords);
+		}
+		RefreshListAccelerators(listPos == CQPasteWndThread::ReloadAccelerators,
+			listPos == CQPasteWndThread::ReloadAccelerators ? &records : nullptr);
 		return TRUE;
 	}
 
@@ -6485,7 +6451,9 @@ LRESULT CQPasteWnd::OnRefeshRow(WPARAM wParam, LPARAM lParam)
 		}
 		if (loaded > m_lstHeader.GetItemCount())
 		{
+			m_applyingSelectionRestore = true;
 			m_lstHeader.SetItemCountEx(loaded, 0);
+			m_applyingSelectionRestore = false;
 		}
 		m_lstHeader.Invalidate();
 		m_lstHeader.RedrawWindow();
@@ -6501,27 +6469,104 @@ LRESULT CQPasteWnd::OnRefeshRow(WPARAM wParam, LPARAM lParam)
 	return true;
 }
 
+void CQPasteWnd::OnListItemChanged(NMHDR* pNMHDR, LRESULT* pResult)
+{
+	*pResult = 0;
+	if (m_applyingSelectionRestore)
+		return;
+
+	const NMLISTVIEW* change = reinterpret_cast<const NMLISTVIEW*>(pNMHDR);
+	if ((change->uChanged & LVIF_STATE) == 0 ||
+		((change->uOldState ^ change->uNewState) & (LVIS_SELECTED | LVIS_FOCUSED)) == 0)
+		return;
+
+	ATL::CCritSecLock csLock(m_CritSection.m_sect);
+	const bool restorePending = m_requests.HasPendingRestore();
+	if (restorePending || (m_query.active && !m_query.countReady))
+		m_userSelectionChangedDuringRequest = true;
+	if (restorePending)
+	{
+		m_requests.CancelRestore(m_requests.Current());
+	}
+}
+
 void CQPasteWnd::RestoreSelection(ListRequest::Generation generation)
 {
+	// A selection made while the restore query was running belongs to the user.
+	// Compare it before taking the queued snapshot so stale results cannot erase it.
+	ARRAY liveSelection;
+	const bool allIdsResolved = m_lstHeader.GetSelectionItemData(liveSelection, true);
+	ListRequest::RestoreSnapshot pending;
+	{
+		ATL::CCritSecLock csLock(m_CritSection.m_sect);
+		pending = m_requests.PendingRestore();
+	}
+	if (m_lstHeader.GetSelectedCount() > 0 && !allIdsResolved)
+	{
+		ATL::CCritSecLock csLock(m_CritSection.m_sect);
+		m_requests.CancelRestore(generation);
+		return;
+	}
+	std::vector<int> liveIds;
+	for (INT_PTR index = 0; index < liveSelection.GetCount(); ++index)
+		liveIds.push_back(liveSelection[index]);
+	int liveFocusId = -1;
+	const int liveCaret = m_lstHeader.GetCaret();
+	if (liveCaret >= 0)
+		liveFocusId = static_cast<int>(m_lstHeader.GetItemData(liveCaret));
+	const bool focusChanged = !liveIds.empty() && pending.focusId > 0 && liveFocusId > 0 &&
+		liveFocusId != pending.focusId;
+	if (!liveIds.empty() && (liveIds != pending.ids || focusChanged))
+	{
+		ATL::CCritSecLock csLock(m_CritSection.m_sect);
+		m_requests.CancelRestore(generation);
+		return;
+	}
+
 	std::vector<ListRequest::Position> positions;
 	int focusId = -1;
 	bool focusList = false;
-	ATL::CCritSecLock csLock(m_CritSection.m_sect);
-	const std::vector<int> selectedIds = m_requests.RestoreIds();
-	if (!m_requests.TakeRestore(generation, positions, focusId, focusList))
-		return;
+	{
+		ATL::CCritSecLock csLock(m_CritSection.m_sect);
+		if (!m_requests.TakeRestore(generation, positions, focusId, focusList))
+			return;
+	}
 	int focusIndex = -1;
+	m_applyingSelectionRestore = true;
 	m_lstHeader.RemoveAllSelection();
 	for (const auto& position : positions)
 	{
-		if (position.index < 0 || position.index >= m_lstHeader.GetItemCount() ||
-			position.index >= static_cast<int>(m_listItems.size()) ||
-			m_listItems[position.index].m_lID != position.id)
+		if (position.index < 0 || position.index >= m_lstHeader.GetItemCount())
 			continue;
-		if (std::find(selectedIds.begin(), selectedIds.end(), position.id) != selectedIds.end())
+		bool rowMatches = false;
+		{
+			ATL::CCritSecLock csLock(m_CritSection.m_sect);
+			rowMatches = position.index < static_cast<int>(m_listItems.size()) &&
+				m_listItems[position.index].m_lID == position.id;
+		}
+		if (!rowMatches)
+			continue;
+		if (std::find(pending.ids.begin(), pending.ids.end(), position.id) != pending.ids.end())
 			m_lstHeader.SetSelection(position.index);
 		if (focusIndex < 0 || position.id == focusId)
 			focusIndex = position.index;
+	}
+	int availableRows = m_lstHeader.GetItemCount();
+	bool countReady = false;
+	{
+		ATL::CCritSecLock csLock(m_CritSection.m_sect);
+		countReady = m_query.countReady;
+		availableRows = max(availableRows, static_cast<int>(m_listItems.size()));
+	}
+	if (countReady && m_lstHeader.GetItemCount() == 0)
+		availableRows = 0;
+	if (focusIndex < 0 && !focusList && !m_strSearch.IsEmpty() && availableRows > 0)
+	{
+		// Ordinary searches get a predictable default when no saved ID survived.
+		if (m_lstHeader.GetItemCount() == 0)
+			m_lstHeader.SetItemCountEx(availableRows, 0);
+		m_lstHeader.SetListPos(0);
+		focusIndex = 0;
 	}
 	if (focusIndex >= 0)
 	{
@@ -6531,10 +6576,10 @@ void CQPasteWnd::RestoreSelection(ListRequest::Generation generation)
 	}
 	if (focusList)
 		m_lstHeader.SetFocus();
+	m_applyingSelectionRestore = false;
 	m_lstHeader.RefreshVisibleRows();
 	UpdateStatus();
 }
-
 void CQPasteWnd::SelectFocusID()
 {
 	ATL::CCritSecLock csLock(m_CritSection.m_sect);
@@ -6635,10 +6680,10 @@ void CQPasteWnd::FillMainTable(CMainTable& table, CppSQLite3Query& q)
 	table.m_bHasShortCut = q.getIntField(_T("lShortCut")) > 0;
 	table.m_bIsGroup = q.getIntField(_T("bIsGroup")) > 0;
 	table.m_QuickPaste = q.fieldValue(_T("QuickPasteText"));
-	table.m_clipOrder = q.getFloatField(_T("clipOrder"));
-	table.m_clipGroupOrder = q.getFloatField(_T("clipGroupOrder"));
-	table.m_stickyClipOrder = q.getFloatField(_T("stickyClipOrder"));
-	table.m_stickyClipGroupOrder = q.getFloatField(_T("stickyClipGroupOrder"));
+	table.m_clipOrder = q.getFloatField(_T("clipOrder"), ListQuery::NullOrder);
+	table.m_clipGroupOrder = q.getFloatField(_T("clipGroupOrder"), ListQuery::NullOrder);
+	table.m_stickyClipOrder = q.getFloatField(_T("stickyClipOrder"), ListQuery::NullOrder);
+	table.m_stickyClipGroupOrder = q.getFloatField(_T("stickyClipGroupOrder"), ListQuery::NullOrder);
 	table.m_dateCopied = q.getInt64Field(_T("lDate"));
 	table.m_datePasted = q.getInt64Field(_T("lastPasteDate"));
 }
@@ -6728,31 +6773,6 @@ void CQPasteWnd::OnTimer(UINT_PTR nIDEvent)
 	CWndEx::OnTimer(nIDEvent);
 }
 
-void CQPasteWnd::OnAddinSelect(UINT idIn)
-{
-	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
-
-	if (IDs.GetCount() > 0)
-	{
-		int id = IDs[0];
-		CClip clip;
-		if (clip.LoadMainTable(id))
-		{
-			if (clip.LoadFormats(id, false))
-			{
-				bool bCont = theApp.m_Addins.CallPrePasteFunction(idIn, &clip);
-				if (bCont)
-				{
-					CSpecialPasteOptions pasteOptions;
-					pasteOptions.m_pPasteFormats = &clip.m_Formats;
-					OpenID(-1, pasteOptions);
-				}
-			}
-		}
-	}
-}
-
 LRESULT CQPasteWnd::OnSelectAll(WPARAM wParam, LPARAM lParam)
 {
 	BOOL ret = FALSE;
@@ -6826,10 +6846,6 @@ BOOL CQPasteWnd::OnEraseBkgnd(CDC* pDC)
 	pDC->SelectObject(pOld);    // restore old brush
 	return bRes;                       // CDialog::OnEraseBkgnd(pDC);
 
-	//return TRUE;
-	// TODO: Add your message handler code here and/or call default
-
-	//return CWndEx::OnEraseBkgnd(pDC);
 }
 
 void CQPasteWnd::OnQuickoptionsShowintaskbar()
@@ -6837,11 +6853,6 @@ void CQPasteWnd::OnQuickoptionsShowintaskbar()
 	DoAction(ActionEnums::SHOW_IN_TASKBAR);
 }
 
-
-void CQPasteWnd::OnMenuViewasqrcode()
-{
-	DoAction(ActionEnums::EXPORT_TO_QR_CODE);
-}
 
 void CQPasteWnd::OnExportExporttotextfile()
 {
@@ -7079,14 +7090,14 @@ void CQPasteWnd::OnUpdateMenuFilteron(CCmdUI* pCmdUI)
 
 void CQPasteWnd::OnMenuGoToEntry()
 {
-	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
-	if (IDs.GetSize() <= 0)
+	int firstSelectedId = 0;
+	const bool hasFirstSelectedId = m_lstHeader.GetFirstSelectionItemData(firstSelectedId);
+	if (!hasFirstSelectedId)
 	{
 		return;
 	}
 
-	long targetID = IDs[0];
+	long targetID = firstSelectedId;
 
 	long targetParent = -1;
 	bool found = false;
@@ -7109,12 +7120,13 @@ void CQPasteWnd::OnMenuGoToEntry()
 	{
 		return;
 	}
+	theApp.m_FocusID = static_cast<int>(targetID);
 	if (m_bShowStarredClips)
 		LeaveGroupForGlobalView();
 
 	if (!m_bShowStarredClips && theApp.m_GroupID != targetParent)
 	{
-		if (targetParent > 0)
+		if (targetParent >= 0)
 		{
 			CClip group;
 			if (!group.LoadMainTable(targetParent) || !group.m_bIsGroup)
@@ -7527,6 +7539,7 @@ LRESULT CQPasteWnd::OnDpiChanged(WPARAM wParam, LPARAM lParam)
 		Indexs.Add(0);
 	}
 	int c = m_lstHeader.GetItemCount();
+	m_applyingSelectionRestore = true;
 	m_lstHeader.SetItemCountEx(0);
 
 	int dpi = HIWORD(wParam);
@@ -7568,6 +7581,7 @@ LRESULT CQPasteWnd::OnDpiChanged(WPARAM wParam, LPARAM lParam)
 
 	m_lstHeader.SetItemCountEx(c);
 	m_lstHeader.SetListPos(Indexs[0]);
+	m_applyingSelectionRestore = false;
 
 	InvalidateNc();
 	this->Invalidate();
@@ -7635,19 +7649,6 @@ void CQPasteWnd::OnCustomSendToFriend(UINT idIn)
 	else if (ip_name != _T(""))
 	{
 		SendToFriendbyPos(0, ip_name);
-	}
-}
-
-void CQPasteWnd::OnChaiScriptPaste(UINT idIn)
-{
-	CSpecialPasteOptions pasteOptions;
-	UINT index = idIn - ChaiScriptMenuStartId;
-
-	if (index >= 0 &&
-		index < CGetSetOptions::m_pasteScripts.m_list.size())
-	{
-		pasteOptions.m_pasteScriptGuid = CGetSetOptions::m_pasteScripts.m_list[index].m_guid;
-		OpenSelection(pasteOptions);
 	}
 }
 
@@ -7885,7 +7886,8 @@ bool CQPasteWnd::DoActionEmailTo()
 	CWaitCursor wait;
 
 	CClipIDs IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+		return false;
 
 	CClip clip;
 
@@ -8018,7 +8020,8 @@ bool CQPasteWnd::DoActionGmail()
 	CWaitCursor wait;
 
 	CClipIDs IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+		return false;
 
 	CClip clip;
 
@@ -8087,6 +8090,11 @@ void CQPasteWnd::RefreshScrollBarColors()
 
 void CQPasteWnd::RefreshThemeColors()
 {
+	UpdateThemeFonts();
+	m_chipBar.InvalidateLayout();
+	m_sidebar.InvalidateLayout();
+	m_GroupTree.RefreshThemeColors();
+
 	// Refresh caption bar colors
 	SetCaptionColorActive(CGetSetOptions::m_bShowPersistent, theApp.GetConnectCV());
 	SetCaptionOn(CGetSetOptions::GetCaptionPos(), true, CGetSetOptions::m_Theme.GetCaptionSize(), CGetSetOptions::m_Theme.GetCaptionFontSize());
@@ -8104,7 +8112,8 @@ bool CQPasteWnd::DoActionEmailToAttachExport()
 	CWaitCursor wait;
 
 	CClipIDs IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+		return false;
 
 	CString path = CGetSetOptions::GetPath(PATH_DRAG_FILES);
 	CreateDirectory(path, NULL);
@@ -8127,7 +8136,8 @@ bool CQPasteWnd::DoActionEmailToAttachContent()
 	CreateDirectory(path, NULL);
 
 	CClipIDs clipIds;
-	m_lstHeader.GetSelectionItemData(clipIds);
+	if (!m_lstHeader.GetSelectionItemData(clipIds, true))
+		return false;
 
 	int dragId = CGetSetOptions::GetDragId();
 	int origDragId = dragId;
@@ -8254,7 +8264,11 @@ bool CQPasteWnd::DoDeleteAllNonUsedClips()
 bool CQPasteWnd::DoCopySelection()
 {
 	ARRAY IDs;
-	m_lstHeader.GetSelectionItemData(IDs);
+	if (!m_lstHeader.GetSelectionItemData(IDs, true))
+	{
+		m_lstHeader.RefreshVisibleRows();
+		return false;
+	}
 
 	INT_PTR count = IDs.GetSize();
 
@@ -8274,7 +8288,7 @@ bool CQPasteWnd::DoCopySelection()
 		paste.GetClipIDs().Add(IDs[0]);
 
 	paste.m_updateClipOrderOnPaste = CGetSetOptions::GetUpdateClipOrderOnCtrlC() != FALSE;
-	paste.m_pastedFromGroup = !m_bShowStarredClips && theApp.m_GroupID > 0;
+	paste.m_pastedFromGroup = OrderGroupId() >= 0;
 
 	paste.DoPaste();
 

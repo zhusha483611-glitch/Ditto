@@ -88,7 +88,6 @@
 		<Item English_Text = "Make Last Sticky Clip" ID = "32879">Határozza meg az utolsó tapadós kivágást</Item>	
 		<Item English_Text = "Remove Sticky Setting" ID = "32880">Távolítsa el a tapadós beállítást</Item>
 		<Item English_Text = "Import/Export" ID = "-1">Import/Export</Item>	
-		<Item English_Text = "View as QRCode" ID = "32887">Megtekintés QRCode-ként</Item>	
 		<Item English_Text = "Export Clip(s) to Text File" ID = "32889">Kivágás exportálása text fájlba</Item>	
 		
 		//Added 12/17/16
@@ -284,7 +283,6 @@
 		<Item English_Text = "Group Password" ID = "2054">Csoport jelszó</Item>
 		<Item English_Text = "If you are receiving clips from computers where your group password does not match, enter additional group passwords separated by commas" ID = "2055">Ha a kivágástt olyan számítógépről küldi, amely nem rendelkezik saját domainjeihez jelszóval, írja be a szükséges jelszavakat pontosvesszővel elválasztva (;)</Item>
 		<Item English_Text = "Receive Passwords" ID = "2056">Jelszavak fogadása</Item>
-		<Item English_Text = "If Send All Copies is selected then all copies from this computer will be sent to the other computer.  If that is not selected then it will just be in the right click menu to send a copy to that computer." ID = "2057">Ha az "Összes példány küldése" opció van kiválasztva, a számítógép összes példányát elküldjük egy másik számítógépre. Ha nincs kiválasztás, akkor a másolatok a menüben maradnak, és egy másik számítógépre küldődik.</Item>
 		<Item English_Text = "Log Send Receive Commands" ID = "1042">Jegyezze fel a "parancsok küldését és fogadását" a naplóba.</Item>
 		<Item English_Text = "Friends" ID = "-1" PropertyPage = "true">Ismerősök</Item>
 		
@@ -296,7 +294,6 @@
 			
 	</Ditto_Options_Friends>
 	<Ditto_Options_Friends_Detail>
-		<Item English_Text = "Send All Copies to this friend" ID = "1015">Küldje el az összes példányt ennek az ismerősnek</Item>
 		<Item English_Text = "IP/Name" ID = "2052">IP/Név</Item>
 		<Item English_Text = "Description" ID = "2053">Leírás</Item>
 		<Item English_Text = "Friend Details" ID = "-1">Ismerős adatai</Item>
@@ -398,7 +395,6 @@
 		
 		//New strings added in 3.17 2-28-10
 		<Item English_Text = "Search" ID = "Search">Keresés</Item>
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies">Összes másolat küldése</Item>
         <Item English_Text = "IP/Name" ID = "IP_Name">IP/Név</Item>
         <Item English_Text = "Descriptions" ID = "Descriptions">Leírások</Item>
 		
@@ -571,7 +567,6 @@
 		<Item English_Text = "Select Left File For Compare" ID = "31">Válassza ki a bal oldali fájlt összehasonlítás céljából</Item>
 		<Item English_Text = "Select Right File And Do Compare" ID = "32">Válassza ki a jobb oldali fájlt összehasonlítás céljából</Item>
 		<Item English_Text = "Export To Text File" ID = "33">Exportálás szöveges fájlba</Item>
-		<Item English_Text = "Export To QR Code" ID = "34">Exportálás QR kódba</Item>
 		<Item English_Text = "Export To Google Translate" ID = "35">Exportálás a Google fordítóba</Item>
 		<Item English_Text = "Export To Image File" ID = "36">Exportálás képfájlba</Item>
 		<Item English_Text = "Save Current Clipboard" ID = "37">A jelenlegi vágólap mentése</Item>

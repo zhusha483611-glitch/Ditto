@@ -37,7 +37,7 @@
 | 字体 | rc 写死 MS Shell Dlg / MS Sans Serif；运行时硬编码 Segoe UI；无统一字体服务 | ❌ 三分裂 |
 | 图标资源 | 158 个多 DPI PNG（GDI+ 解码，`GdiImageDrawer` 按 DPI 选档）+ 旧 BMP 工具栏 | ✅ 管线可沿用 |
 
-**核心判断：Ditto 不缺视觉基础设施（comctl6 / PMv2 / GDI+ / 主题引擎 / 自绘控件全家桶都在），缺的是一套统一的设计 token、一套字体服务、和对 14+ 个对话框的主题化覆盖。"XP 感"主要来自对话框层的字体与固定布局，以及主窗口的状态细节（hover、圆角、死字段），而不是来自缺现代框架。**
+**核心判断：Ditto 不缺视觉基础设施（comctl6 / PMv2 / GDI+ / 主题引擎 / 自绘控件全家桶都在），缺的是一套统一的设计 token、一套字体服务、和对 22 个在用对话框/二级窗口类（启用 Friends 页时为 23 个）的主题化覆盖。"XP 感"主要来自对话框层的字体与固定布局，以及主窗口的状态细节（hover、圆角、死字段），而不是来自缺现代框架。**
 
 ### 1.2 主窗口（CQPasteWnd）
 
@@ -91,18 +91,17 @@
 | `CMoveToGroupDlg` / `CGroupName` / `CAddType` | 组操作、添加格式 | 高频小框 |
 | `CFriendPromptDlg` / `CFriendDetails` | 发送给好友 / 好友编辑 | 网络功能 |
 | `CGlobalClips` | 全局热键列表（无模态） | |
-| `CScriptEditor` | ChaiScript 脚本管理 | |
 | `CFileTransferProgressDlg` | 传输进度，`CAnimateCtrl` 播放 FILECOPY.AVI | AVI 需替换 |
 | `CEditFrameWnd`/`CEditWnd` | 剪贴项编辑器窗口链（自绘标题栏 + `CTabCtrlEx` + RulerRichEdit） | |
 | `CToolTipEx` | 富文本描述悬浮窗（含 `CImageViewer`） | |
-| `CQRCodeViewer` / `CProgressWnd` / `CNoDbFrameWnd` | 二维码 / 删除进度 / 无数据库窗 | |
+| `CProgressWnd` / `CNoDbFrameWnd` | 删除进度 / 无数据库窗 | |
 
 **系统性问题**：
 
 | # | 问题 | 证据 |
 |---|---|---|
 | D1 | 几乎全部对话框 `FONT 8, "MS Shell Dlg"`；`IDD_DIALOG_REMOTE_FILE` 更老，`MS Sans Serif` | `CP_Main.rc:749` 等 20+ 处、rc:1099 |
-| D2 | 布局固定：rc 的 `AFX_DIALOG_LAYOUT` 段全为 0，MFC 自动布局关闭；自研 `CDialogResizer` 仅 5 个对话框在用（CopyProperties/AdvGeneral/DeleteClipData/GlobalClips/ScriptEditor） | `DialogResizer.h:14-40` |
+| D2 | 布局固定：rc 的 `AFX_DIALOG_LAYOUT` 段全为 0，MFC 自动布局关闭；自研 `CDialogResizer` 仅 4 个对话框在用（CopyProperties/AdvGeneral/DeleteClipData/GlobalClips） | `DialogResizer.h:14-40` |
 | D3 | 无任何对话框接主题（OnCtlColor 多为空实现或已注释），亮色系统灰 + 深色主题主窗口并存 | `OptionsGeneral.cpp:457-467` 等 |
 | D4 | 字体三分裂：MS Shell Dlg（rc 主体）/ Segoe UI（仅 Adv 页 + 窗口类硬编码）/ MS Sans Serif（2 处遗留） | 见 1.2/1.3 |
 | D5 | 旧新图标并存：多 DPI PNG 新体系 vs `Toolbar.bmp`/`back.bmp` 等 BMP 旧资产 | `CP_Main.rc:83-119` |
@@ -113,7 +112,7 @@
 
 - `CTheme` XML 引擎：`rgb()/hsl()/#RRGGBB` 解析、`LoadWindowsAccentColor()` 跟随系统强调色、文件热重载（LastWriteTime 检查）、单例 `CGetSetOptions::m_Theme`
 - 深色模式检测：`DarkAppWindows10Setting()`（`Misc.cpp:1561`）+ `MainFrm.cpp:855` 定时器轮询，已能自动切主题
-- `CDittoWindow` 自绘标题栏（被 QPasteWnd/CToolTipEx/QRCodeViewer/CEditFrameWnd 共用）——单点改造全链受益
+- `CDittoWindow` 自绘标题栏（被 QPasteWnd/CToolTipEx/CEditFrameWnd 共用）——单点改造全链受益
 - `CModernScrollBar`、`CGdipButton`+`GdiImageDrawer` 多 DPI PNG 管线、`CDimWnd` 模态压暗、`CToolTipEx`
 - `CMemDCEx` 双缓冲（`memdc.h`）、`CDPI`（`DPI.h`，GetDpiForWindow 三级回退）
 
@@ -278,41 +277,36 @@ namespace DwmTheme {
 ```
 class AppFonts {
   static AppFonts& Inst();
-  void Init(int dpi);                        // 启动/WM_DPICHANGED 时重建
-  CFont* Get(FontToken t);                   // Caption12/Body14/BodyStrong14/Subtitle16/Title20
-  const LOGFONT& BaseFont() const;
-  void ApplyToChildren(CWnd* pWnd);          // EnumChildWindows + WM_SETFONT（含重绘）
-  CString ResolvedFamily() const;            // 实测选定的家族名，供主题 XML "auto" 回显
+  CFont* Get(FontToken t, UINT dpi);
+  static void ApplyToChildren(CWnd* window, UINT dpi);
+  const CString& ResolvedFamily();
 };
 ```
 
+- 每个 UI 线程按窗口 DPI 和实际字体家族缓存字体。切换屏幕或主题时，旧窗口持有的字体句柄仍然有效，控件重绘使用自己通过 `WM_GETFONT` 取得的字体。
 - **家族回退链（启动实测）**：`Segoe UI Variable` → `Segoe UI` → `Microsoft YaHei UI`。判定方式：对候选字体 `GetGlyphIndices` 测 `U+4E2D`（中）、`U+00E9`（拉丁扩展）均有字形且 `GDI_ERROR` 不存在则选定；`Segoe UI Variable` 仅 Win11 存在，探测失败自然落到 Segoe UI。
 - 字号 ramp（96dpi）：Caption 12 / Body 14 / Body Strong 14（FW_SEMIBOLD）/ Subtitle 16 / Title 20，全部 `CDPI::Scale` 后 `CreateFont`（负高度）。
 - `Font_Family` token 值为 `auto` 时走回退链，主题可显式指定家族名（老用户锁定字体的口子）。
-- 替换点（实施时逐一处理）：
-  - `QPasteWnd.cpp:2214,2221`（硬编码 Segoe UI 15/12pt）→ `AppFonts::Get(Body/Subtitle)`
-  - `QListCtrl.cpp:2310`（"Small Font"）→ `AppFonts::Get(Caption)`
-  - `DittoWindow.cpp:719-726`（标题栏字体）→ `AppFonts::Get(BodyStrong)` + `CaptionFontSize` token
-  - 各对话框 rc 的 MS Shell Dlg → 运行时由基类下发（见 4.3），rc 声明不再逐个改（改 rc 反而破坏 DLU 基准）
+- `CQPasteWnd::UpdateThemeFonts` 为搜索框和分组树选用 Body，为分组标签和提示条选用 Caption。快捷键角标沿用用户字号。标题栏沿用 `CaptionFontSize` 和独立的横竖排字体。对话框由基类下发字体，保留资源模板的 DLU 基准。
 
 ### 4.3 `src/FluentDialog.h/.cpp` — 对话框基类（最高杠杆点）
 
 ```
 class CFluentDialog : public CDialog {
   //OnInitDialog 尾部调用链条：
-  // 1) AppFonts::ApplyToChildren(this) —— 字体统一，DLU 布局随字体度量自然放松
-  // 2) ApplyThemeBackground() —— OnEraseBkgnd 刷 Surface.Base；OnCtlColor 返回主题刷子：
+  // 1) DDX 完成后安装 FluentOptionSubclass，保留原控件的数据与通知
+  // 2) RefreshThemeColors() 更新画刷、原生控件颜色和当前窗口的字体
   //    静态文本→Text.Primary、禁用控件→Control.DisabledBG/Text.Disabled、只读 Edit→Surface.Elevated
   // 3) AttachResizer() —— 子类可选挂 CDialogResizer（默认开：OK/Cancel 锚右下，列表/树 SizeWidth|SizeHeight）
-  // 4) WM_DPICHANGED → 按比例缩放全部子控件矩形 + AppFonts::Init(dpi) 重建 + ApplyToChildren
+  // 4) WM_DPICHANGED 后按本窗口 DPI 更新字体，属性页也响应 WM_DPICHANGED_AFTERPARENT
 };
 class CFluentPropertyPage : public CPropertyPage { /* 同上四件 */ };
 ```
 
 - **迁移方式 = 换基类**：`class COptionsGeneral : public CDialog` → `public CFluentDialog`（`CPropertyPage` 同理），现有 DDX/消息映射不动。改基类后删除各对话框里已有的空 `OnCtlColor`（D3 清理）。
 - rc 里的 `FONT 8, "MS Shell Dlg"` **保留不动**：模板字体只决定初始 DLU→px 换算，运行时 `WM_SETFONT` 覆盖显示字体；这样避免逐个改 20+ 处 rc 引发的布局回归。
-- 按钮：对话框内默认按钮样式交由 `CFluentButton`（4.4）逐个替换 `IDOK`/主要动作按钮；次要按钮先保持 comctl6 原生样式（v6 下已是 Win11 视觉），不强制全换。
-- **resize 行为统一**：现状仅 5 个对话框可缩放；基类默认给"右下角按钮组锚定 + 内容区拉伸"的通用 resizer 配置，个别对话框（如 About）关闭缩放。
+- `CFluentButton` 继续处理已绑定的自绘按钮。`FluentOptionSubclass` 为支持的普通按钮、复选框、单选框和字符串下拉框安装绘制回调，保留控件原有输入与 DDX 绑定。下拉行和选中字段分别更新高度，选中字段至少容纳当前字体。
+- **resize 行为统一**：现状仅 4 个对话框可缩放；基类默认给"右下角按钮组锚定 + 内容区拉伸"的通用 resizer 配置，个别对话框（如 About）关闭缩放。
 
 ### 4.4 `src/FluentButton.h/.cpp` — 三变体按钮
 
@@ -331,8 +325,8 @@ class CFluentButton : public CButton {   // BS_OWNERDRAW
 
 ### 4.5 列表双缓冲与绘制管线
 
-- `CQListCtrl::OnEraseBkgnd` 改 `CMemDCEx` 缓存整幅背景；NM_CUSTOMDRAW 的行绘制不变（item 级裁剪继续生效）；
-- 缩略图缓存：`CBitmapHelper::DrawDIB` 结果按 clip id + 尺寸缓存到 `CImageList` 风格的 CDC 池（上限 ~200 条 LRU），当前每次 paint 重采样 DIB 是滚动卡顿源；
+- `CQListCtrl` 已开启 `LVS_EX_DOUBLEBUFFER`，行绘制继续使用 `NM_CUSTOMDRAW`。
+- 缩略图缓存：沿用当前实现，由后台线程按目标尺寸预缩放缩略图并缓存；paint 路径只消费已准备好的缩放结果，不在每次绘制时重采样，也不再规划额外的 LRU/CDC 缓存层；
 - 搜索命中高亮继续走 `DrawHTML`（`QListCtrl.cpp:596-604` 现链路），高亮色改取 `Accent.Text` token。
 
 ---
@@ -369,7 +363,7 @@ class CFluentButton : public CButton {   // BS_OWNERDRAW
 | hover | `TrackMouseEvent` + 自维护 hoverIndex；底色 `State.Hover`；hover 且选中时仍显选中色。鼠标移出/列表重排/滚动即清除（防残影） |
 | 选中 | 圆角胶囊：左右 inset 4px、上下 inset 1px、radius 4px；底 Accent.Subtle；文字 Text.Primary；无焦点降饱和 50%。废弃整行纯色矩形（M4） |
 | 已粘贴标记 | 左缘 3px Accent.Default 竖条，位于胶囊外（inset 后仍贴行左缘 1px） |
-| 缩略图 | Comfortable 档：32×32 图标区 + 4px 圆角裁剪 + 1px Stroke.Card；走 4.5 缓存 |
+| 缩略图 | Comfortable 档：32×32 图标区 + 4px 圆角裁剪 + 1px Stroke.Card；走 §4.5 现有后台预缩放缓存 |
 | 符号图标 | `<group>/<sticky>/<shortcut>/…` 现有 PNG 保留，绘制前按 `Text.Primary` tint（单色化）；文件夹等彩色语义图标例外 |
 | 快捷键角标 | 0-9 编号：`AppFonts::Get(Caption)` + `Indicator.Badge` 色；编号与内容间竖线改 1px Stroke.Divider、高 12px（M1） |
 | 命中高亮 | 搜索词着色 = Accent.Text（粗体不加） |
@@ -416,7 +410,6 @@ class CFluentButton : public CButton {   // BS_OWNERDRAW
 | `CAddType` | 纯文案框，基类化即可 |
 | `CFriendPromptDlg`/`CFriendDetails` | 好友列表行高 32px + hover；IP 输入 Monospace（Consolas → Cascadia Mono 回退） |
 | `CGlobalClips` | 列表接 token；已有 resizer 保留 |
-| `CScriptEditor` | 编辑区底 Surface.Elevated；已有 resizer 保留 |
 | `CFileTransferProgressDlg` | **CAnimateCtrl + FILECOPY.AVI 废弃**，换 `CFluentProgressBar`（新控件：8px 高圆角槽 Stroke.Card + Accent 填充）。**marquee 已移除（2026-10-03，a4e6bb5，PR #49）**：自绘 marquee 无法与 DWM/GDI 帧节奏稳定同步，不确定进度回退为普通 Accent 填充条；后续只有找到可行方案再恢复 |
 | `CAbout` | HyperLink 换 `Accent.Text` 色 + hover 下划线（保留 CHyperLink 类，改其颜色源）；版本号 Text.Secondary |
 
@@ -424,7 +417,6 @@ class CFluentButton : public CButton {   // BS_OWNERDRAW
 
 - `CEditFrameWnd`/`CEditWnd`：标题栏已复用 CDittoWindow，随 5.1 自动受益；`CTabCtrlEx`（`TabCtrl.h:169` 自绘）对齐 token：tab 底 Surface.Base、选中 tab = Accent.Subtle 胶囊 + BodyStrong 字重；RulerRichEdit 工具栏位图**本期不动**（BMP 五档 DPI 重绘成本高、低频），仅在文档标记为后续可选；
 - `CToolTipEx`：底 Surface.Elevated + 1px Stroke.Card + `DwmTheme::ApplyRoundedCorners`；文字 Text.Primary/Secondary 分层；
-- `CQRCodeViewer`：同上；QR 白底保留（扫码对比度需要），外加 8px 白 padding 已有则不动；
 - `CNoDbFrameWnd`/`CProgressWnd`：基类化 + 文案层级（标题 BodyStrong + 说明 Secondary）。
 
 ### 5.9 图标资源策略
@@ -459,7 +451,8 @@ Load(themeName):
 
 - 新增 `Debug/Themes/Fluent Light.xml`、`Fluent Dark.xml`（完整 v4 字段集，值 = 3.1 表）。**注册表 `Theme2` 保持空默认值** —— 空即「跟随系统明暗」，`Theme.cpp` 的空名路径会按 `DarkAppWindows10Setting()` 解析为 Fluent Dark / Fluent Light。
   **不可**把默认值改成 `Fluent Light`：安装脚本从不写 `Theme2`，非空默认值会被启动时原样采用，而跟随系统的路径（`OnWinIniChange`）只在 Windows 广播变更时触发、启动时不跑 —— 暗色系统的全新安装会永远停在浅色。用户的显式选择（含第三方主题）仍写进 `Theme2`，不受影响；
-- 自动切换链路（已存在，改造点加粗）：`MainFrm.cpp:855` 定时器检测 `DarkAppWindows10Setting()` 变化 → **当前主题为 Fluent Light/Dark 成对时互换，用户手选的第三方主题不自动切**（弹托盘气泡提示一次）→ `m_Theme.Load` → `RefreshThemeColors()` 广播（`QPasteWnd.cpp:8122` 现链路）→ 各窗口 `DwmTheme::ApplyDarkCaption` + 重绘；
+- `CMainFrame::ActiveTheme` 统一选择主题。预览期间重新唤出快速粘贴窗口或更新系统强调色时，继续使用预览项。明确预览的 Fluent Light/Dark 保持所选明暗，预览“跟随系统”则响应系统变化。关闭设置后重新加载已保存的选择。
+- `RefreshOpenWindowsTheme` 通知已打开的顶层窗口。设置窗口同时刷新导航和全部已创建的属性页，其余页面首次打开时读取当前主题。
 - `Theme.cpp:74` 现有"空主题名 + 系统暗色 → DarkerDitto"逻辑废弃，改走 Fluent Dark。
 
 ### 6.3 新 UI 文案
@@ -483,7 +476,7 @@ Load(themeName):
 ### 7.2 键盘与对比度
 
 - 现有键盘模型全保留：0-9 快捷粘贴、Ctrl+`/Enter/Esc、列表方向键、搜索即打即搜；
-- 新增焦点呈现：所有自绘可交互元素（胶囊/chip/侧栏项/按钮）keyboard focus 时绘 2px FocusRing（Accent.Default）；Tab 序在侧栏引入后补齐（侧栏 → chips → 列表）；
+- 侧栏与 chips 互斥显示，Tab 进入当前可见的筛选控件。侧栏用方向键循环切换，Home/End 跳至首尾，Enter/空格确认当前项。焦点框使用 `Accent.Default`，组合快捷键继续由主窗口处理。
 - 对比度底线：Text.Primary/Base ≥ 7:1、Text.Secondary/Base ≥ 4.5:1、Accent.Text 在 Base 上 ≥ 4.5:1（3.3 派生时自动校验）；3.1 默认值已按此核对（Light: #1A1A1A/#F3F3F3 = 15.9:1，#616161/#F3F3F3 = 5.4:1，#005FB8/#F3F3F3 = 5.6:1；Dark: #FFFFFF/#202020 = 17.1:1，#C8C8C8/#202020 = 10.9:1，#4CC2FF/#202020 = 9.7:1）；
 - 不做高对比度主题（`WM_THEMECHANGED`/HC 主题）——现状也不支持，不新增范围。
 
@@ -493,6 +486,8 @@ Load(themeName):
 
 > 每阶段 = 一个 PR（分支 `feature/fluent-p<N>-*`），CI（`.github/workflows/pull_request.yml`，Release x64 MSBuild）绿后合并。**本机无 MFC 构建环境，构建验证走 GitHub Actions**；GUI 走查由用户手工执行（本机运行 Release64 产物）。
 
+> **2026-12-16 回归修复** 已接入按窗口 DPI 取字体、打开窗口主题刷新、侧栏键盘操作、原生控件绘制和 7:1 主文本审计。审计只报告问题，保留用户配色。PR 工作流运行对应回归测试。Windows/MFC 构建及下述 GUI 矩阵仍待验收。
+
 ### P0 设计系统落地（纯新增，零行为变更）
 
 | 票 | 内容 | 验收 |
@@ -501,7 +496,7 @@ Load(themeName):
 | P0.2 | `Fonts.h/.cpp` 字体服务 + 回退链实测 | CI 绿；调试日志输出选定家族 |
 | P0.3 | `DwmTheme.h/.cpp` 三 API + OS 探测 | CI 绿（Win10 降级路径代码评审确认） |
 | P0.4 | `FluentDialog/FluentPropertyPage/FluentButton` + vcxproj/filters 登记 | CI 绿；临时在 About 框挂基类冒烟（下阶段移除临时性） |
-| P0.5 | `GdiImageDrawer::DrawTinted` + `memdc` 接入 QListCtrl 擦除路径 | CI 绿；滚动无闪烁（人工） |
+| P0.5 | `GdiImageDrawer::DrawTinted` 与列表 `LVS_EX_DOUBLEBUFFER` | CI 绿，滚动无闪烁（人工） |
 
 ### P1 主窗口
 
@@ -532,6 +527,9 @@ Load(themeName):
 - 矩阵：DPI 100/125/150% × 亮/暗（含系统自动切换触发）× 英文/简中
 - 功能回归：复制各类内容（文本/HTML/RTF/图片/文件）→ 弹窗显示 → 搜索（命中高亮/无结果态）→ 0-9 粘贴 → 分组（建/移/树导航）→ 好友发送 → 脚本执行 → 删除（含批量）→ Options 全 8 页过一遍 → 编辑窗打开/保存
 - 视觉走查：深色下无白底控件残留；焦点环可见；hover 无残影；跨屏拖动即时缩放
+- 同时打开主窗口、设置和全局快捷键窗口，在 100% 和 150% 两块屏幕间移动其中一个。检查字体、下拉项、角标和导航文字。预览主题时隐藏并重新唤出主窗口，检查各页配色一致。取消预览后确认已打开窗口恢复原色。
+- 侧栏按 End 进入星标，取消筛选后重新聚焦侧栏，确认方向键从当前高亮项移动。将设置从 125% 移到 200% 再移回，检查下拉框选中项不裁字，导航和按钮回到初始位置。
+- 用 Tab 进入侧栏，检查 Enter 只切换筛选。用鼠标和键盘操作复选框、单选框、语言与主题下拉框，确认保存后值正确。树与列表检查内容区配色，日期时间选择器、列表表头等系统部件仍使用原生绘制。
 
 ### 风险表
 
@@ -592,3 +590,5 @@ Load(themeName):
 | D1–D4 对话框字体/布局/主题 | §4.3 + §5.6/5.7 |
 | D5 新旧图标并存 | §5.9 |
 | D6 HyperLink | §5.7 About 行 |
+
+> 缩略图性能说明以 §4.5/§5.3 为准：当前路径是后台线程预缩放并缓存，附录不再保留“paint 时重采样”或额外 LRU 缓存待办。

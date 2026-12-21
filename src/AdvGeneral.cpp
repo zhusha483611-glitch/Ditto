@@ -5,7 +5,6 @@
 #include "CP_Main.h"
 #include "AdvGeneral.h"
 #include "afxdialogex.h"
-#include "ScriptEditor.h"
 #include "DimWnd.h"
 #include "MoveToGroupDlg.h"
 #include "SQlite/CppSQLite3.h"
@@ -34,8 +33,6 @@ BEGIN_MESSAGE_MAP(CAdvGeneral, CFluentDialog)
 	ON_BN_CLICKED(IDOK, &CAdvGeneral::OnBnClickedOk)
 	ON_WM_SIZE()
 	ON_BN_CLICKED(IDC_BT_COMPACT_AND_REPAIR, &CAdvGeneral::OnBnClickedBtCompactAndRepair)
-	ON_BN_CLICKED(IDC_BUTTON_COPY_SCRIPTS, &CAdvGeneral::OnBnClickedButtonCopyScripts)
-	ON_BN_CLICKED(IDC_BUTTON_PASTE_SCRIPTS, &CAdvGeneral::OnBnClickedButtonPasteScripts2)
 	ON_WM_GETMINMAXINFO()
 	ON_WM_NCLBUTTONDOWN()
 	ON_EN_CHANGE(IDC_EDIT_ADV_FILTER, &CAdvGeneral::OnEnChangeAdvFilter)
@@ -152,7 +149,6 @@ END_MESSAGE_MAP()
 #define SETTING_TEXT_EDITOR_PATH 98
 #define SETTING_RTF_EDITOR_PATH 99
 #define SETTING_UPDATE_DESC_ON_CLIP_EDIT 100
-#define SETTING_QR_CODE_URL 101
 #define SETTING_APPEND_NAME_IP 102
 #define SETTING_USE_UTF8_FOR_DIFF 103
 #define SETTING_IMAGE_EDITOR_PATH 104
@@ -163,6 +159,18 @@ END_MESSAGE_MAP()
 #define SETTING_HIDE_TASKBAR_ICON_ON_CLOSE 109
 #define SETTING_USE_MODERN_SCROLLBAR 110
 #define SETTING_ENFORCE_CLIPBOARD_IGNORE_FORMATS 111
+
+void CAdvGeneral::RefreshThemeColors()
+{
+	CFluentDialog::RefreshThemeColors();
+	if (m_propertyGrid.GetSafeHwnd())
+	{
+		const auto& tokens = CGetSetOptions::m_Theme.GetTokenSnapshot();
+		m_propertyGrid.SetCustomColors(tokens.surfaceElevated, tokens.textPrimary,
+			tokens.controlFill, tokens.textSecondary, tokens.surfaceElevated,
+			tokens.textSecondary, tokens.strokeDivider);
+	}
+}
 
 BOOL CAdvGeneral::OnInitDialog()
 {
@@ -181,8 +189,6 @@ BOOL CAdvGeneral::OnInitDialog()
 	m_Resize.AddControl(IDOK, DR_MoveTop | DR_MoveLeft);
 	m_Resize.AddControl(IDCANCEL, DR_MoveTop | DR_MoveLeft);
 	m_Resize.AddControl(IDC_BT_COMPACT_AND_REPAIR, DR_MoveTop);
-	m_Resize.AddControl(IDC_BUTTON_COPY_SCRIPTS, DR_MoveTop);
-	m_Resize.AddControl(IDC_BUTTON_PASTE_SCRIPTS, DR_MoveTop);
 	m_Resize.AddControl(IDC_EDIT_ADV_FILTER, DR_SizeWidth);
 	m_Resize.AddControl(IDC_BUTTON_NEXT_MATCH, DR_MoveLeft);
 
@@ -191,19 +197,6 @@ BOOL CAdvGeneral::OnInitDialog()
 	CDPI dpi(m_hWnd);
 	hdItem.cxy = dpi.Scale(400); // whatever you want the property name column width to be
 	m_propertyGrid.GetHeaderCtrl().SetItem(0, &hdItem);
-
-	m_propertyGrid.SetFont(this->GetFont());
-
-	// align the mfc property grid with the theme tokens (plan section 5.6)
-	const auto& tokens = CGetSetOptions::m_Theme.GetTokenSnapshot();
-	m_propertyGrid.SetCustomColors(
-		tokens.surfaceElevated,
-		tokens.textPrimary,
-		tokens.controlFill,
-		tokens.textSecondary,
-		tokens.surfaceElevated,
-		tokens.textSecondary,
-		tokens.strokeDivider);
 
 	pGroupTest->AddSubItem(new CMFCPropertyGridProperty(_T("Activate window delay (100ms default)"), (long)CGetSetOptions::SendKeysDelay(), _T(""), SETTING_ACTIVATE_WINDOW_DELAY));
 
@@ -283,7 +276,6 @@ BOOL CAdvGeneral::OnInitDialog()
 
 	AddTrueFalse(pGroupTest, _T("Open to group same as active exe"), CGetSetOptions::GetOpenToGroupByActiveExe(), SETTING_OPEN_TO_GROUP_AS_ACTIVE_EXE);
 
-	pGroupTest->AddSubItem(new CMFCPropertyGridProperty(_T("QRCode Url"), CGetSetOptions::GetQRCodeUrl(), _T(""), SETTING_QR_CODE_URL));
 
 	static TCHAR BASED_CODE szFilter[] = _T("Sounds(*.wav)|*.wav||");
 	CMFCPropertyGridFileProperty* pFileProp = new CMFCPropertyGridFileProperty(_T("On copy play the sound"), TRUE, CGetSetOptions::GetPlaySoundOnCopy(), _T("wav"), 0, szFilter, (LPCTSTR)0, SETTING_COPY_PLAY_SOUND);
@@ -951,12 +943,6 @@ void CAdvGeneral::OnBnClickedOk()
 					CGetSetOptions::SetUpdateDescWhenSavingClip(val);
 				}
 				break;
-			case SETTING_QR_CODE_URL:
-				if (wcscmp(pNewValue->bstrVal, pOrigValue->bstrVal) != 0)
-				{
-					CGetSetOptions::SetQRCodeUrl(pNewValue->bstrVal);
-				}
-				break;
 			case SETTING_APPEND_NAME_IP:
 				if (wcscmp(pNewValue->bstrVal, pOrigValue->bstrVal) != 0)
 				{
@@ -1059,32 +1045,6 @@ void CAdvGeneral::OnBnClickedBtCompactAndRepair()
 			theApp.m_db.execQuery(_T("VACUUM"));
 		}
 		CATCH_SQLITE_EXCEPTION
-	}
-}
-
-void CAdvGeneral::OnBnClickedButtonCopyScripts()
-{
-	CDimWnd dim(this);
-
-	CScriptEditor e(this);
-	e.m_title = _T("Copy Scripts");
-	e.m_xml.Load(CGetSetOptions::GetCopyScriptsXml());
-	if (e.DoModal() == IDOK)
-	{
-		CGetSetOptions::SetCopyScriptsXml(e.m_xml.Save());
-	}
-}
-
-void CAdvGeneral::OnBnClickedButtonPasteScripts2()
-{
-	CDimWnd dim(this);
-
-	CScriptEditor e(this);
-	e.m_title = _T("Paste Scripts");
-	e.m_xml.Load(CGetSetOptions::GetPasteScriptsXml());
-	if (e.DoModal() == IDOK)
-	{
-		CGetSetOptions::SetPasteScriptsXml(e.m_xml.Save());
 	}
 }
 

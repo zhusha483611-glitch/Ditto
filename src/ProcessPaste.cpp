@@ -2,6 +2,8 @@
 #include "CP_Main.h"
 #include "ProcessPaste.h"
 #include "ClipIds.h"
+#include "ClipOrder.h"
+#include "QPasteWnd.h"
 #include <memory>
 
 #ifdef _DEBUG
@@ -201,6 +203,9 @@ UINT CProcessPaste::MarkAsPastedThread(LPVOID pParam)
 
 			if (pData->decision.updateClipOrder)
 			{
+				// The max-order read and every promotion share one write transaction.
+				// No move or paste can commit between the read and its update.
+				ClipOrder::Transaction orderTransaction(theApp.m_db.GetHandle());
 				if (pData->decision.refreshViewAfterPasting)
 				{
 					refreshFlags |= UPDATE_AFTER_PASTE_SELECT_CLIP;
@@ -209,45 +214,54 @@ UINT CProcessPaste::MarkAsPastedThread(LPVOID pParam)
 				for (int i = clipCount - 1; i >= 0; i--)
 				{
 					int id = pData->ids.ElementAt(i);
-					try
+					if (pData->decision.pastedFromGroup)
 					{
-						if (pData->decision.pastedFromGroup)
+						CppSQLite3Query q = theApp.m_db.execQuery(_T("SELECT clipGroupOrder FROM Main ORDER BY clipGroupOrder DESC LIMIT 1"));
+						if (!q.eof())
 						{
-							CppSQLite3Query q = theApp.m_db.execQuery(_T("SELECT clipGroupOrder FROM Main ORDER BY clipGroupOrder DESC LIMIT 1"));
-
-							if (q.eof() == false)
-							{
-								double latestDate = q.getFloatField(_T("clipGroupOrder"));
-								latestDate += 1;
-
-								Log(StrF(_T("Setting clipId: %d, GroupOrder: %f"), id, latestDate));
-
-								CppSQLite3Statement statement = theApp.m_db.compileStatement(_T("UPDATE Main SET clipGroupOrder = ? WHERE lID = ?;"));
-								statement.bind(1, latestDate);
-								statement.bind(2, id);
-								statement.execDML();
-							}
-						}
-						else
-						{
-							CppSQLite3Query q = theApp.m_db.execQuery(_T("SELECT clipOrder FROM Main ORDER BY clipOrder DESC LIMIT 1"));
-
-							if (q.eof() == false)
-							{
-								double latestDate = q.getFloatField(_T("clipOrder"));
-								latestDate += 1;
-
-								Log(StrF(_T("Setting clipId: %d, order: %f"), id, latestDate));
-
-								CppSQLite3Statement statement = theApp.m_db.compileStatement(_T("UPDATE Main SET clipOrder = ? WHERE lID = ?;"));
-								statement.bind(1, latestDate);
-								statement.bind(2, id);
-								statement.execDML();
-							}
+							double latestDate = q.getFloatField(_T("clipGroupOrder")) + 1;
+							Log(StrF(_T("Setting clipId: %d, GroupOrder: %f"), id, latestDate));
+							CppSQLite3Statement statement = theApp.m_db.compileStatement(_T("UPDATE Main SET clipGroupOrder = ? WHERE lID = ?;"));
+							statement.bind(1, latestDate);
+							statement.bind(2, id);
+							statement.execDML();
 						}
 					}
-					CATCH_SQLITE_EXCEPTION
+					else
+					{
+						CppSQLite3Query q = theApp.m_db.execQuery(_T("SELECT clipOrder FROM Main ORDER BY clipOrder DESC LIMIT 1"));
+						if (!q.eof())
+						{
+							double latestDate = q.getFloatField(_T("clipOrder")) + 1;
+							Log(StrF(_T("Setting clipId: %d, order: %f"), id, latestDate));
+							CppSQLite3Statement statement = theApp.m_db.compileStatement(_T("UPDATE Main SET clipOrder = ? WHERE lID = ?;"));
+							statement.bind(1, latestDate);
+							statement.bind(2, id);
+							statement.execDML();
+						}
+					}
 				}
+				CQPasteWnd* pasteWnd = theApp.QPasteWnd();
+				bool hadPendingRestore = false;
+				if (pasteWnd)
+				{
+					// Serialize the list-generation change with both the write commit
+					// and worker result application. A restore from the old order can
+					// no longer repopulate offsets after this point.
+					ATL::CCritSecLock listLock(pasteWnd->m_CritSection.m_sect);
+					hadPendingRestore = pasteWnd->m_requests.HasPendingRestore();
+					orderTransaction.Commit();
+					pasteWnd->m_requests.Invalidate(true);
+					pasteWnd->m_query.countReady = false;
+				}
+				else
+					orderTransaction.Commit();
+
+				// The refresh option still controls ordinary paste promotion. If an
+				// ID restore was already pending, rebuild that view so it cannot mix
+				// restored rows with the pre-paste page cache.
+				if (pasteWnd && hadPendingRestore)
+					pasteWnd->PostMessage(WM_RELOAD_CLIP_IN_UI, 0, UPDATE_ORDER_QUERY_CHANGED);
 			}
 
 			try

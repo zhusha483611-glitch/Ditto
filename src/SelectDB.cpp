@@ -90,12 +90,13 @@ void CSelectDB::OnSelect()
 
 	CString	csPath(FileName.lpstrFile);
 
-	if(ValidDB(csPath) == FALSE)
+	const DatabaseValidationResult validation = ValidateDB(csPath);
+	if(validation == DatabaseValidationResult::Invalid)
 	{
 		MessageBox(_T("Invalid Database"), _T("Ditto"), MB_OK);
 		m_ePath.SetFocus();
 	}
-	else
+	else if (validation == DatabaseValidationResult::Valid)
 		m_ePath.SetWindowText(csPath);	
 }
 
@@ -104,7 +105,7 @@ void CSelectDB::OnUseDefault()
 	CGetSetOptions::SetDBPath("");
 	CString csPath = CGetSetOptions::GetDBPath();
 
-	if(ValidDB(csPath) == FALSE)
+	if (ValidateDB(csPath) == DatabaseValidationResult::Invalid)
 		DeleteFile(csPath);
 	
 	if(CheckDBExists(CGetSetOptions::GetDBPath()))

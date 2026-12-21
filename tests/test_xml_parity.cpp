@@ -15,14 +15,13 @@
 //     ErrorStr, root attrs, presence + FirstChild raw text of every legacy
 //     colour/int node in load order, presence + raw text of every v4 token
 //     node in LoadTokensFromXml order, Accent_Default/Font_Family raw text.
-//   - The 3 writer idioms (ChaiScriptXml.cpp:74-111,
-//     CustomFriendsHelper.cpp:60-83, QPasteWnd.cpp SavePastSearchesFrom):
+//   - The 2 writer idioms (CustomFriendsHelper.cpp:60-83,
+//     QPasteWnd.cpp SavePastSearchesFrom):
 //     doc.NewElement / InsertEndChild / SetAttribute / XMLPrinter(nullptr,
 //     true) + Accept + CStr, on fixed inputs (CJK bytes, entity chars
 //     &<>"', empty list). Byte-exact printer output (length + escaped
 //     bytes) plus a Parse-back readback using the same Attribute() calls
-//     the loaders use -- including the "vesion" typo read in
-//     ChaiScriptXml.cpp:59, recorded as-is (NULL), NOT fixed.
+//     the loaders use.
 //   - Writers persist strings to options/registry, never files; no XML
 //     declaration is ever emitted (also frozen by the goldens).
 //
@@ -55,7 +54,7 @@
 //     line and emits no extra output).
 //   - new TiXmlElement + LinkEndChild -> doc.NewElement + InsertEndChild.
 //   - TiXmlPrinter + SetLineBreak("") -> XMLPrinter(nullptr, true), the
-//     exact app writer idiom (ChaiScriptXml.cpp:106).
+//     exact app writer idiom.
 //   - Version line now records tinyxml2=11.0.0 (same line shape).
 //   - Known printer-byte divergences vs the TinyXml1 goldens (explained,
 //     not fixed -- fixing them would deviate from the app idiom): the
@@ -434,138 +433,13 @@ static const char kEntities[] = "Tom & Jerry <tag> \"quoted\" 'apos'";
 
 static void EmitPrinterBytes(std::string& out, const char* label, tinyxml2::XMLDocument& doc)
 {
-	// Exact app writer idiom: XMLPrinter(nullptr, true) + Accept + CStr
-	// (ChaiScriptXml.cpp:106, CustomFriendsHelper.cpp:78, QPasteWnd.cpp).
+	// Exact app writer idiom: XMLPrinter(nullptr, true) + Accept + CStr.
 	tinyxml2::XMLPrinter printer(nullptr, true);
 	doc.Accept(&printer);
 	const char* s = printer.CStr();
 	char len[32];
 	std::snprintf(len, sizeof(len), "%u", (unsigned)(s ? std::strlen(s) : 0));
 	out += std::string(label) + " len=" + (s ? len : "0") + " bytes=" + Escape(s) + "\n";
-}
-
-// Rollback-compat probe, invisible on success (no output lines): a byte
-// string in the OLD TinyXml1 printer shape (single-quote delimiters,
-// 4-space indents, "<ChaiScripts />" empty form) must still parse under
-// tinyxml2 with identical values, and vice versa the new compact bytes
-// must carry identical values. Fires CHECK_TRUE on mismatch.
-static void CheckWireCompat()
-{
-	// Old-producer bytes -> new parser.
-	{
-		tinyxml2::XMLDocument back;
-		CHECK_TRUE(back.Parse(
-			"<ChaiScripts>    "
-			"<ChaiScriptItem active=\"1\" name='Tom &amp; Jerry' version=\"1.2&amp;3\" />"
-			"</ChaiScripts>") == tinyxml2::XML_SUCCESS);
-		tinyxml2::XMLElement* header = back.FirstChildElement("ChaiScripts");
-		CHECK_TRUE(header != NULL);
-		tinyxml2::XMLElement* item = header ? header->FirstChildElement() : NULL;
-		CHECK_TRUE(item != NULL);
-		if (item)
-		{
-			int active = -1;
-			CHECK_TRUE(item->QueryIntAttribute("active", &active) == tinyxml2::XML_SUCCESS);
-			CHECK_TRUE(active == 1);
-			const char* nm = item->Attribute("name");
-			CHECK_TRUE(nm && std::strcmp(nm, "Tom & Jerry") == 0);
-			const char* ver = item->Attribute("version");
-			CHECK_TRUE(ver && std::strcmp(ver, "1.2&3") == 0);
-			CHECK_TRUE(item->Attribute("vesion") == NULL); // typo read stays NULL
-		}
-	}
-	// Empty-table old form "<ChaiScripts />" parses to zero items.
-	{
-		tinyxml2::XMLDocument back;
-		CHECK_TRUE(back.Parse("<ChaiScripts />") == tinyxml2::XML_SUCCESS);
-		tinyxml2::XMLElement* header = back.FirstChildElement("ChaiScripts");
-		CHECK_TRUE(header != NULL);
-		tinyxml2::XMLElement* first = header ? header->FirstChildElement() : NULL;
-		CHECK_TRUE(first == NULL);
-	}
-}
-
-// ChaiScript save idiom (ChaiScriptXml.cpp:74-111): root "ChaiScripts",
-// children "ChaiScriptItem", int "active" + 5 string attrs.
-static void FreezeChaiWriters(std::string& out)
-{
-	{
-		tinyxml2::XMLDocument doc;
-		tinyxml2::XMLElement* outer = doc.NewElement("ChaiScripts");
-		doc.InsertEndChild(outer);
-
-		tinyxml2::XMLElement* e1 = doc.NewElement("ChaiScriptItem");
-		e1->SetAttribute("active", 1);
-		e1->SetAttribute("name", kEntities);
-		e1->SetAttribute("description", kCjkA);
-		e1->SetAttribute("script", "print(\"hi & <bye>\")");
-		e1->SetAttribute("guid", "11111111-1111-1111-1111-111111111111");
-		e1->SetAttribute("version", "1.2&3");
-		outer->InsertEndChild(e1);
-
-		tinyxml2::XMLElement* e2 = doc.NewElement("ChaiScriptItem");
-		e2->SetAttribute("active", 0);
-		e2->SetAttribute("name", kCjkB);
-		e2->SetAttribute("description", "");
-		e2->SetAttribute("script", kCjkA);
-		e2->SetAttribute("guid", "22222222-2222-2222-2222-222222222222");
-		e2->SetAttribute("version", "");
-		outer->InsertEndChild(e2);
-
-		EmitPrinterBytes(out, "chaiscript.items", doc);
-
-		// Load-side readback with the exact attribute reads from
-		// ChaiScriptXml.cpp:54-59, including the "vesion" typo as-is.
-		tinyxml2::XMLPrinter printer(nullptr, true);
-		doc.Accept(&printer);
-		tinyxml2::XMLDocument back;
-		CHECK_TRUE(back.Parse(printer.CStr()) == tinyxml2::XML_SUCCESS);
-		tinyxml2::XMLElement* header = back.FirstChildElement("ChaiScripts");
-		CHECK_TRUE(header != NULL);
-		int n = 0;
-		for (tinyxml2::XMLElement* item = header ? header->FirstChildElement() : NULL; item;
-			item = item->NextSiblingElement())
-		{
-			// Presence probe for the golden line only; the app uses bare
-			// QueryIntAttribute (harness-vs-app idiom note in the header).
-			const char* r = item->Attribute("active");
-			int active = -1;
-			if (r != NULL)
-				item->QueryIntAttribute("active", &active);
-			char nb[128];
-			std::snprintf(nb, sizeof(nb), "%d active=%d", n, active);
-			out += std::string("chaiscript.readback[") + nb + "] active_attr="
-				+ (r ? "present" : "(null)") + "\n";
-			EmitAttrLine(out, item, "name");
-			EmitAttrLine(out, item, "description");
-			EmitAttrLine(out, item, "script");
-			EmitAttrLine(out, item, "guid");
-			// Frozen typo: the loader reads "vesion", the writer stores
-			// "version", so the typo read is always NULL. Do NOT fix.
-			const char* typo = item->Attribute("vesion");
-			const char* fixed = item->Attribute("version");
-			out += std::string("chaiscript.readback[") + std::to_string(n)
-				+ "] vesion_typo=" + Escape(typo)
-				+ " version=" + Escape(fixed) + "\n";
-			if (n == 0)
-			{
-				CHECK_TRUE(active == 1);
-				CHECK_TRUE(typo == NULL);
-				CHECK_TRUE(fixed && std::strcmp(fixed, "1.2&3") == 0);
-				const char* nm = item->Attribute("name");
-				CHECK_TRUE(nm && std::strcmp(nm, kEntities) == 0);
-			}
-			n++;
-		}
-		CHECK_TRUE(n == 2);
-	}
-	{
-		// Empty list.
-		tinyxml2::XMLDocument doc;
-		tinyxml2::XMLElement* outer = doc.NewElement("ChaiScripts");
-		doc.InsertEndChild(outer);
-		EmitPrinterBytes(out, "chaiscript.empty", doc);
-	}
 }
 
 // CustomFriends save idiom (CustomFriendsHelper.cpp:60-83).
@@ -675,8 +549,6 @@ static std::string FreezeWriters()
 	std::string out;
 	out += "tinyxml2=11.0.0 major=11 minor=0 patch=0\n";
 	out += "note=no XML declaration is ever emitted; writers persist strings only\n";
-	CheckWireCompat();
-	FreezeChaiWriters(out);
 	FreezeFriendWriters(out);
 	FreezeSearchWriters(out);
 	return out;

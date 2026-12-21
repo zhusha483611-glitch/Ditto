@@ -67,6 +67,12 @@ jobs:
       - name: Run list query builder tests
         run: .\test_list_query_builder.exe
 
+      - name: Build clip duplicate tests
+        run: cl /nologo /std:c++17 /W4 /EHsc /I src tests\test_clip_duplicate.cpp /Fe:test_clip_duplicate.exe
+
+      - name: Run clip duplicate tests
+        run: .\test_clip_duplicate.exe
+
       - name: Build bundled SQLite for sort regression tests
         run: cl /nologo /O2 /TC /c src\sqlite\sqlite3mc_amalgamation.c /Fo:sort_sqlite.obj
 
@@ -75,6 +81,12 @@ jobs:
 
       - name: Run clip order regression tests
         run: .\test_clip_order.exe
+
+      - name: Build list ordering query helper tests
+        run: cl /nologo /std:c++17 /W4 /EHsc /I src tests\test_clip_order_query_helpers.cpp sort_sqlite.obj /Fe:test_clip_order_query_helpers.exe /link advapi32.lib
+
+      - name: Run list ordering query helper tests
+        run: .\test_clip_order_query_helpers.exe
 
       - name: Build list request state tests
         run: cl /nologo /std:c++17 /W4 /EHsc /I src tests\test_list_request_state.cpp /Fe:test_list_request_state.exe
@@ -88,6 +100,12 @@ jobs:
       - name: Run paste update decision tests
         run: .\test_paste_update_decision.exe
 
+      - name: Build delete manager sort tests
+        run: cl /nologo /std:c++17 /W4 /EHsc /I src tests\test_delete_clip_data_sort.cpp /Fe:test_delete_clip_data_sort.exe
+
+      - name: Run delete manager sort tests
+        run: .\test_delete_clip_data_sort.exe
+
       - name: Build clip row flag tests
         run: cl /nologo /std:c++17 /W4 /EHsc /I src tests\test_clip_row_flags.cpp /Fe:test_clip_row_flags.exe
 
@@ -99,6 +117,21 @@ jobs:
 
       - name: Run list layout math tests
         run: .\test_list_layout_math.exe
+
+      - name: 编译和运行 Fluent 字体、主题刷新和侧栏键盘测试
+        run: |
+          foreach ($test in 'font_cache_policy', 'theme_refresh_policy', 'sidebar_keyboard') {
+            cl /nologo /std:c++17 /W4 /EHsc /I src "tests\test_$test.cpp" "/Fe:test_$test.exe"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & ".\test_$test.exe"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: 编译 Fluent 原生控件测试
+        run: cl /nologo /std:c++17 /W4 /EHsc /I src tests\test_fluent_option_kind.cpp src\FluentOptionKind.cpp src\FluentOptionSubclass.cpp /Fe:test_fluent_option_kind.exe /link comctl32.lib user32.lib gdi32.lib
+
+      - name: 运行 Fluent 原生控件测试
+        run: .\test_fluent_option_kind.exe
 
       - name: Build xml file load tests
         run: cl /nologo /std:c++17 /W4 /EHsc /I src tests\test_xml_file_load.cpp /Fe:test_xml_file_load.exe
@@ -115,12 +148,15 @@ jobs:
           New-Item -ItemType Directory -Force test_parity_out | Out-Null
           .\test_xml_parity.exe Debug\Language Debug\Themes test_parity_out
 
+      - name: Check persisted action IDs
+        run: cl /nologo /std:c++17 /W4 /EHsc /c tests\test_action_enum_ids.cpp /Fo:test_action_enum_ids.obj
+
   build:
     runs-on: windows-2025
 
     steps:
       - uses: actions/checkout@v6
-                  
+
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v3
 

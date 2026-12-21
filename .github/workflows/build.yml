@@ -102,6 +102,24 @@ jobs:
       - name: Run list query builder tests
         run: .\test_list_query_builder.exe
 
+      - name: 编译剪贴板去重测试
+        run: cl /nologo /std:c++17 /W4 /EHsc /I src tests\test_clip_duplicate.cpp /Fe:test_clip_duplicate.exe
+
+      - name: 运行剪贴板去重测试
+        run: .\test_clip_duplicate.exe
+
+      - name: 编译 SQLite 排序测试
+        run: cl /nologo /std:c++17 /EHsc /I src tests\test_clip_order.cpp src\sqlite\sqlite3mc_amalgamation.c /Fe:test_clip_order.exe
+
+      - name: 运行 SQLite 排序测试
+        run: .\test_clip_order.exe
+
+      - name: 编译删除管理窗口排序测试
+        run: cl /nologo /std:c++17 /W4 /EHsc /I src tests\test_delete_clip_data_sort.cpp /Fe:test_delete_clip_data_sort.exe
+
+      - name: 运行删除管理窗口排序测试
+        run: .\test_delete_clip_data_sort.exe
+
       - name: Build clip row flag tests
         run: cl /nologo /std:c++17 /W4 /EHsc /I src tests\test_clip_row_flags.cpp /Fe:test_clip_row_flags.exe
 
@@ -161,7 +179,6 @@ jobs:
             Release64\ICU_Loader.dll
             Release64\z.dll
             Release64\tinyxml2.dll
-            Release64\Addins\DittoUtil.dll
             
       - id: sign-exe
         if: steps.check_signing.outputs.available == 'true'
@@ -282,7 +299,6 @@ jobs:
             Release64\ICU_Loader.dll
             Release64\z.dll
             Release64\tinyxml2.dll
-            Release64\Addins\DittoUtil.dll
             DittoSetup\output\DittoSetup_${{env.VERSION_FILENAME}}.exe
             DittoSetup\output\DittoPortable_${{env.VERSION_FILENAME}}.zip
             DittoSetup\output\DittoDebug_${{env.VERSION_FILENAME}}.7z

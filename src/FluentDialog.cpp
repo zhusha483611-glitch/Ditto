@@ -2,6 +2,65 @@
 #include "FluentDialog.h"
 #include "Fonts.h"
 #include "Options.h"
+#include "ThemeRefreshPolicy.h"
+#include "FluentOptionPaint.h"
+#include "DwmTheme.h"
+#include "DPI.h"
+
+void FluentDialogTheme::Refresh(CWnd& window)
+{
+	const auto& theme = CGetSetOptions::m_Theme.GetTokenSnapshot();
+	if (ditto::theme::ThemeRefreshPolicy::NeedsBrushRefresh(background.GetSafeHandle() && control.GetSafeHandle(),
+		base, elevated, theme.surfaceBase, theme.surfaceElevated))
+	{
+		CBrush nextBackground, nextControl;
+		if (nextBackground.CreateSolidBrush(theme.surfaceBase) && nextControl.CreateSolidBrush(theme.surfaceElevated))
+		{
+			background.DeleteObject();
+			control.DeleteObject();
+			background.Attach(nextBackground.Detach());
+			control.Attach(nextControl.Detach());
+			base = theme.surfaceBase;
+			elevated = theme.surfaceElevated;
+		}
+	}
+	const UINT dpi = CDPI(window.m_hWnd).GetDPI();
+	CFont* font = AppFonts::Inst().Get(Font_Body, dpi);
+	if (font && (HFONT)font->GetSafeHandle() != body)
+	{
+		body = (HFONT)font->GetSafeHandle();
+		AppFonts::ApplyToChildren(&window, dpi);
+	}
+	const auto metrics = FluentOptionPaint::GetMetrics(window.m_hWnd);
+	FluentOptionSubclass::RefreshControls(window.m_hWnd, theme.surfaceElevated, theme.textPrimary,
+		CGetSetOptions::m_Theme.GroupTreeBG(), CGetSetOptions::m_Theme.GroupTreeText(),
+		metrics.rowH, metrics.comboH);
+	window.RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+}
+
+HBRUSH FluentDialogTheme::ControlColor(CDC* dc, CWnd* child, UINT type)
+{
+	const auto& theme = CGetSetOptions::m_Theme.GetTokenSnapshot();
+	if (type == CTLCOLOR_DLG)
+		return (HBRUSH)background.GetSafeHandle();
+	if (type != CTLCOLOR_STATIC && type != CTLCOLOR_LISTBOX && type != CTLCOLOR_EDIT)
+		return NULL;
+	dc->SetTextColor(child && !child->IsWindowEnabled() ? theme.textDisabled : theme.textPrimary);
+	if (type == CTLCOLOR_STATIC)
+	{
+		// 禁用或只读的编辑框也会发送 WM_CTLCOLORSTATIC。
+		wchar_t name[16]{};
+		if (child)
+			::GetClassNameW(child->m_hWnd, name, _countof(name));
+		if (_wcsicmp(name, L"Edit") != 0)
+		{
+			dc->SetBkMode(TRANSPARENT);
+			return (HBRUSH)background.GetSafeHandle();
+		}
+	}
+	dc->SetBkColor(theme.surfaceElevated);
+	return (HBRUSH)control.GetSafeHandle();
+}
 
 // ------------------------------------------------------------------
 // CFluentDialog
@@ -30,6 +89,9 @@ CFluentDialog::CFluentDialog(LPCTSTR lpszTemplateName, CWnd* pParentWnd)
 IMPLEMENT_DYNAMIC(CFluentDialog, CDialog)
 
 BEGIN_MESSAGE_MAP(CFluentDialog, CDialog)
+	ON_WM_DESTROY()
+	ON_WM_DRAWITEM()
+	ON_WM_MEASUREITEM()
 	ON_WM_ERASEBKGND()
 	ON_WM_CTLCOLOR()
 	ON_WM_SIZE()
@@ -40,7 +102,8 @@ BOOL CFluentDialog::OnInitDialog()
 {
 	BOOL result = CDialog::OnInitDialog();
 	WireFluentButtons();
-	ApplyFluentStyle();
+	FluentOptionSubclass::Install(m_hWnd);
+	RefreshThemeColors();
 	return result;
 }
 
@@ -77,29 +140,40 @@ void CFluentDialog::WireFluentButtons()
 	}
 }
 
-void CFluentDialog::ApplyFluentStyle()
+void CFluentDialog::OnDestroy()
 {
-	AppFonts::Inst().EnsureInitialized();
-	AppFonts::ApplyToChildren(this);
+	FluentOptionSubclass::Remove(m_hWnd);
+	m_colors.body = NULL;
+	CDialog::OnDestroy();
+}
 
-	const auto& theme = CGetSetOptions::m_Theme.GetTokenSnapshot();
-	m_brBackground.DeleteObject();
-	m_brBackground.CreateSolidBrush(theme.surfaceBase);
+void CFluentDialog::OnDrawItem(int id, LPDRAWITEMSTRUCT item)
+{
+	if (!FluentOptionSubclass::DrawItem(item))
+		CDialog::OnDrawItem(id, item);
+}
 
-	// List boxes and edit controls paint their own background, so they need a
-	// brush of their own -- returning the dialog brush would make them
-	// indistinguishable from the dialog.
-	m_brControl.DeleteObject();
-	m_brControl.CreateSolidBrush(theme.surfaceElevated);
+void CFluentDialog::OnMeasureItem(int id, LPMEASUREITEMSTRUCT item)
+{
+	if (item->CtlType == ODT_COMBOBOX)
+		item->itemHeight = CDPI(m_hWnd).Scale(16);
+	else
+		CDialog::OnMeasureItem(id, item);
+}
+
+void CFluentDialog::RefreshThemeColors()
+{
+	DwmTheme::ApplyDarkCaption(m_hWnd, CGetSetOptions::m_Theme.GetTokenSnapshot().isDarkTheme);
+	m_colors.Refresh(*this);
 }
 
 BOOL CFluentDialog::OnEraseBkgnd(CDC* pDC)
 {
-	if (m_brBackground.GetSafeHandle() != NULL)
+	if (m_colors.background.GetSafeHandle() != NULL)
 	{
 		CRect rcClient;
 		GetClientRect(rcClient);
-		pDC->FillRect(rcClient, &m_brBackground);
+		pDC->FillRect(rcClient, &m_colors.background);
 		return TRUE;
 	}
 
@@ -108,43 +182,8 @@ BOOL CFluentDialog::OnEraseBkgnd(CDC* pDC)
 
 HBRUSH CFluentDialog::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
 {
-	const auto& theme = CGetSetOptions::m_Theme.GetTokenSnapshot();
-
-	switch (nCtlColor)
-	{
-	case CTLCOLOR_DLG:
-		if (m_brBackground.GetSafeHandle() != NULL)
-			return (HBRUSH)m_brBackground.GetSafeHandle();
-		break;
-
-	case CTLCOLOR_STATIC:
-		pDC->SetTextColor(theme.textPrimary);
-		pDC->SetBkMode(TRANSPARENT);
-		if (m_brBackground.GetSafeHandle() != NULL)
-			return (HBRUSH)m_brBackground.GetSafeHandle();
-		break;
-
-	case CTLCOLOR_LISTBOX:
-	case CTLCOLOR_EDIT:
-		// These actually send WM_CTLCOLOR (unlike the common controls such as
-		// SysTreeView32 / SysDateTimePick32, which never do and therefore kept
-		// their system colours on a themed dialog).
-		// WM_CTLCOLOR does not carry the enabled state, so a disabled edit or
-		// combo (IDC_EDIT_CLIP_TITLE / IDC_COMBO_DATA_FORMAT in the delete clip
-		// data dialog are WS_DISABLED) would keep the full strength text colour
-		// and lose the greyed-out affordance.
-		pDC->SetTextColor(pWnd != NULL && pWnd->IsWindowEnabled()
-			? theme.textPrimary
-			: theme.textDisabled);
-		pDC->SetBkColor(theme.surfaceElevated);
-		if (m_brControl.GetSafeHandle() != NULL)
-			return (HBRUSH)m_brControl.GetSafeHandle();
-		break;
-
-	default:
-		break;
-	}
-
+	if (HBRUSH brush = m_colors.ControlColor(pDC, pWnd, nCtlColor))
+		return brush;
 	return CDialog::OnCtlColor(pDC, pWnd, nCtlColor);
 }
 
@@ -156,9 +195,8 @@ void CFluentDialog::OnSize(UINT nType, int cx, int cy)
 		m_pResizer->MoveControls(CSize(cx, cy));
 }
 
-LRESULT CFluentDialog::OnDpiChanged(WPARAM wParam, LPARAM lParam)
+LRESULT CFluentDialog::OnDpiChanged(WPARAM, LPARAM lParam)
 {
-	UINT newDpi = HIWORD(wParam);
 	RECT* pSuggested = (RECT*)lParam;
 	if (pSuggested == NULL)
 		return 0;
@@ -181,8 +219,7 @@ LRESULT CFluentDialog::OnDpiChanged(WPARAM wParam, LPARAM lParam)
 	GetClientRect(rcNewClient);
 	RescaleChildren(rcOldClient, rcNewClient);
 
-	AppFonts::Inst().Init(newDpi, AppFonts::SnapshotFontFamily());
-	AppFonts::ApplyToChildren(this);
+	RefreshThemeColors();
 
 	m_bRescaling = false;
 
@@ -231,6 +268,10 @@ CFluentPropertyPage::CFluentPropertyPage(UINT nIDTemplate, UINT nIDCaption, DWOR
 IMPLEMENT_DYNAMIC(CFluentPropertyPage, CPropertyPage)
 
 BEGIN_MESSAGE_MAP(CFluentPropertyPage, CPropertyPage)
+	ON_WM_DESTROY()
+	ON_WM_DRAWITEM()
+	ON_WM_MEASUREITEM()
+	ON_MESSAGE(WM_DPICHANGED_AFTERPARENT, OnDpiChangedAfterParent)
 	ON_WM_ERASEBKGND()
 	ON_WM_CTLCOLOR()
 	ON_MESSAGE(WM_DPICHANGED, OnDpiChanged)
@@ -239,30 +280,51 @@ END_MESSAGE_MAP()
 BOOL CFluentPropertyPage::OnInitDialog()
 {
 	BOOL result = CPropertyPage::OnInitDialog();
-	ApplyFluentStyle();
+	FluentOptionSubclass::Install(m_hWnd);
+	RefreshThemeColors();
 	return result;
 }
 
-void CFluentPropertyPage::ApplyFluentStyle()
+void CFluentPropertyPage::OnDestroy()
 {
-	AppFonts::Inst().EnsureInitialized();
-	AppFonts::ApplyToChildren(this);
+	FluentOptionSubclass::Remove(m_hWnd);
+	m_colors.body = NULL;
+	CPropertyPage::OnDestroy();
+}
 
-	const auto& theme = CGetSetOptions::m_Theme.GetTokenSnapshot();
-	m_brBackground.DeleteObject();
-	m_brBackground.CreateSolidBrush(theme.surfaceBase);
+void CFluentPropertyPage::OnDrawItem(int id, LPDRAWITEMSTRUCT item)
+{
+	if (!FluentOptionSubclass::DrawItem(item))
+		CPropertyPage::OnDrawItem(id, item);
+}
 
-	m_brControl.DeleteObject();
-	m_brControl.CreateSolidBrush(theme.surfaceElevated);
+void CFluentPropertyPage::OnMeasureItem(int id, LPMEASUREITEMSTRUCT item)
+{
+	if (item->CtlType == ODT_COMBOBOX)
+		item->itemHeight = CDPI(m_hWnd).Scale(16);
+	else
+		CPropertyPage::OnMeasureItem(id, item);
+}
+
+LRESULT CFluentPropertyPage::OnDpiChangedAfterParent(WPARAM, LPARAM)
+{
+	const LRESULT result = Default();
+	RefreshThemeColors();
+	return result;
+}
+
+void CFluentPropertyPage::RefreshThemeColors()
+{
+	m_colors.Refresh(*this);
 }
 
 BOOL CFluentPropertyPage::OnEraseBkgnd(CDC* pDC)
 {
-	if (m_brBackground.GetSafeHandle() != NULL)
+	if (m_colors.background.GetSafeHandle() != NULL)
 	{
 		CRect rcClient;
 		GetClientRect(rcClient);
-		pDC->FillRect(rcClient, &m_brBackground);
+		pDC->FillRect(rcClient, &m_colors.background);
 		return TRUE;
 	}
 
@@ -271,46 +333,13 @@ BOOL CFluentPropertyPage::OnEraseBkgnd(CDC* pDC)
 
 HBRUSH CFluentPropertyPage::OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor)
 {
-	const auto& theme = CGetSetOptions::m_Theme.GetTokenSnapshot();
-
-	switch (nCtlColor)
-	{
-	case CTLCOLOR_DLG:
-		if (m_brBackground.GetSafeHandle() != NULL)
-			return (HBRUSH)m_brBackground.GetSafeHandle();
-		break;
-
-	case CTLCOLOR_STATIC:
-		pDC->SetTextColor(theme.textPrimary);
-		pDC->SetBkMode(TRANSPARENT);
-		if (m_brBackground.GetSafeHandle() != NULL)
-			return (HBRUSH)m_brBackground.GetSafeHandle();
-		break;
-
-	case CTLCOLOR_LISTBOX:
-	case CTLCOLOR_EDIT:
-		// WM_CTLCOLOR does not carry the enabled state, so a disabled edit or
-		// combo (IDC_EDIT_CLIP_TITLE / IDC_COMBO_DATA_FORMAT in the delete clip
-		// data dialog are WS_DISABLED) would keep the full strength text colour
-		// and lose the greyed-out affordance.
-		pDC->SetTextColor(pWnd != NULL && pWnd->IsWindowEnabled()
-			? theme.textPrimary
-			: theme.textDisabled);
-		pDC->SetBkColor(theme.surfaceElevated);
-		if (m_brControl.GetSafeHandle() != NULL)
-			return (HBRUSH)m_brControl.GetSafeHandle();
-		break;
-
-	default:
-		break;
-	}
-
+	if (HBRUSH brush = m_colors.ControlColor(pDC, pWnd, nCtlColor))
+		return brush;
 	return CPropertyPage::OnCtlColor(pDC, pWnd, nCtlColor);
 }
 
-LRESULT CFluentPropertyPage::OnDpiChanged(WPARAM wParam, LPARAM lParam)
+LRESULT CFluentPropertyPage::OnDpiChanged(WPARAM, LPARAM lParam)
 {
-	UINT newDpi = HIWORD(wParam);
 	RECT* pSuggested = (RECT*)lParam;
 	if (pSuggested == NULL)
 		return 0;
@@ -328,8 +357,7 @@ LRESULT CFluentPropertyPage::OnDpiChanged(WPARAM wParam, LPARAM lParam)
 	GetClientRect(rcNewClient);
 	RescaleChildren(rcOldClient, rcNewClient);
 
-	AppFonts::Inst().Init(newDpi, AppFonts::SnapshotFontFamily());
-	AppFonts::ApplyToChildren(this);
+	RefreshThemeColors();
 
 	m_bRescaling = false;
 

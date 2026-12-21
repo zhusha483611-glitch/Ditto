@@ -1,6 +1,5 @@
 #include "stdafx.h"
 #include "FluentOptionPaint.h"
-#include "Fonts.h"
 #include "Options.h"
 #include "DPI.h"
 
@@ -93,6 +92,8 @@ FluentOptionPaint::Metrics FluentOptionPaint::GetMetrics(HWND hwndControl)
 	return m;
 }
 
+using FluentOptionPaint::ControlFont;
+
 CSize FluentOptionPaint::MeasureText(HWND hwndControl, const CString& csText)
 {
 	CSize sz(0, 0);
@@ -102,9 +103,7 @@ CSize FluentOptionPaint::MeasureText(HWND hwndControl, const CString& csText)
 	// Against the control's own font, not the default DC: AppFonts pushes a
 	// 14px face onto every child, and measuring with DEFAULT_GUI_FONT would
 	// silently produce the wrong width for every caller.
-	HFONT hFont = (HFONT)::SendMessageW(hwndControl, WM_GETFONT, 0, 0);
-	if (hFont == NULL)
-		hFont = (HFONT)::GetStockObject(DEFAULT_GUI_FONT);
+	HFONT hFont = ControlFont(hwndControl);
 
 	HDC hdc = ::GetDC(hwndControl);
 	if (hdc == NULL)
@@ -249,8 +248,7 @@ void FluentOptionPaint::PaintCheckBox(HDC hdc, const CRect& rc, const Metrics& m
 	if (rcText.Width() <= 0)
 		return;
 
-	CFont* pFont = AppFonts::Inst().Get(Font_Body);
-	HFONT hOldFont = (HFONT)::SelectObject(hdc, pFont->GetSafeHandle());
+	HFONT hOldFont = (HFONT)::SelectObject(hdc, ControlFont(state.hwnd));
 	::SetBkMode(hdc, TRANSPARENT);
 	::SetTextColor(hdc, bEnabled ? theme.textPrimary : theme.textDisabled);
 	// No DT_NOPREFIX: "&" in a caption is a keyboard accelerator and the system
@@ -275,20 +273,16 @@ void FluentOptionPaint::PaintRadio(HDC hdc, const CRect& rc, const Metrics& m,
 	CRect rcBox(rc.left + 1, boxTop, rc.left + 1 + m.box, boxTop + m.box);
 	const int r = m.box / 2;
 
-	if (bEnabled == false)
+	if (bChecked)
 	{
+		const COLORREF mark = bEnabled ? theme.accentDefault : theme.textDisabled;
 		FillPath(hdc, rcBox, r, theme.surfaceBase);
-		StrokePath(hdc, rcBox, r, theme.strokeCard, m.ringGap);
-	}
-	else if (bChecked)
-	{
-		FillPath(hdc, rcBox, r, theme.surfaceBase);
-		StrokePath(hdc, rcBox, r, theme.accentDefault, m.ringWidth);
+		StrokePath(hdc, rcBox, r, mark, m.ringWidth);
 
 		const int dot = m.box / 2;
 		CRect rcDot(rcBox.left + (m.box - dot) / 2, rcBox.top + (m.box - dot) / 2,
 			rcBox.left + (m.box + dot) / 2, rcBox.top + (m.box + dot) / 2);
-		FillPath(hdc, rcDot, dot / 2, theme.accentDefault);
+		FillPath(hdc, rcDot, dot / 2, mark);
 	}
 	else
 	{
@@ -310,8 +304,7 @@ void FluentOptionPaint::PaintRadio(HDC hdc, const CRect& rc, const Metrics& m,
 	if (rcText.Width() <= 0)
 		return;
 
-	CFont* pFont = AppFonts::Inst().Get(Font_Body);
-	HFONT hOldFont = (HFONT)::SelectObject(hdc, pFont->GetSafeHandle());
+	HFONT hOldFont = (HFONT)::SelectObject(hdc, ControlFont(state.hwnd));
 	::SetBkMode(hdc, TRANSPARENT);
 	::SetTextColor(hdc, bEnabled ? theme.textPrimary : theme.textDisabled);
 	::DrawTextW(hdc, ControlText(state.hwnd), -1, &rcText,
@@ -401,8 +394,7 @@ void FluentOptionPaint::PaintButtonAs(HDC hdc, const CRect& rc, const Metrics& m
 	if (csText.IsEmpty())
 		return;
 
-	CFont* pFont = AppFonts::Inst().Get(Font_Body);
-	HFONT hOldFont = (HFONT)::SelectObject(hdc, pFont->GetSafeHandle());
+	HFONT hOldFont = (HFONT)::SelectObject(hdc, ControlFont(state.hwnd));
 	::SetBkMode(hdc, TRANSPARENT);
 	::SetTextColor(hdc, text);
 	CRect rcText(rc);
@@ -468,22 +460,14 @@ static void PaintComboFieldImpl(HDC hdc, const CRect& rc, const FluentOptionPain
 	if (rcText.Width() <= 0)
 		return;
 
-	LRESULT nLen = ::SendMessageW(hwnd, WM_GETTEXTLENGTH, 0, 0);
-	CString csText;
-	if (nLen > 0)
-	{
-		csText.GetBuffer((int)nLen + 1);
-		::SendMessageW(hwnd, WM_GETTEXT, (WPARAM)(nLen + 1), (LPARAM)csText.GetBuffer(0));
-		csText.ReleaseBuffer();
-	}
+	CString csText = ControlText(hwnd);
 	if (csText.IsEmpty())
 		return;
 
-	CFont* pFont = AppFonts::Inst().Get(Font_Body);
-	HFONT hOldFont = (HFONT)::SelectObject(hdc, pFont->GetSafeHandle());
+	HFONT hOldFont = (HFONT)::SelectObject(hdc, ControlFont(hwnd));
 	::SetBkMode(hdc, TRANSPARENT);
 	::SetTextColor(hdc, bEnabled ? theme.textPrimary : theme.textDisabled);
-	::DrawTextW(hdc, csText, -1, &rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+	::DrawTextW(hdc, csText, -1, &rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
 	::SelectObject(hdc, hOldFont);
 }
 
@@ -505,9 +489,7 @@ void FluentOptionPaint::UpdateComboDropWidth(HWND hwndCombo)
 	int nCount = (int)::SendMessageW(hwndCombo, CB_GETCOUNT, 0, 0);
 	int nWidest = 0;
 
-	HFONT hFont = (HFONT)::SendMessageW(hwndCombo, WM_GETFONT, 0, 0);
-	if (hFont == NULL)
-		hFont = (HFONT)::GetStockObject(DEFAULT_GUI_FONT);
+	HFONT hFont = ControlFont(hwndCombo);
 
 	HDC hdc = ::GetDC(hwndCombo);
 	if (hdc == NULL)
@@ -549,13 +531,14 @@ void FluentOptionPaint::UpdateComboDropWidth(HWND hwndCombo)
 // ---------------------------------------------------------------------------
 // combo drop item
 
-void FluentOptionPaint::PaintComboItem(LPDRAWITEMSTRUCT pDrawItemStruct, const Metrics& m)
+void FluentOptionPaint::PaintComboItem(const DRAWITEMSTRUCT* pDrawItemStruct)
 {
 	if (pDrawItemStruct == NULL || pDrawItemStruct->CtlType != ODT_COMBOBOX)
 		return;
 
 	const auto& theme = CGetSetOptions::m_Theme.GetTokenSnapshot();
 
+	const Metrics m = GetMetrics(pDrawItemStruct->hwndItem);
 	CDC* pDC = CDC::FromHandle(pDrawItemStruct->hDC);
 	CRect rc(pDrawItemStruct->rcItem);
 
@@ -598,84 +581,73 @@ void FluentOptionPaint::PaintComboItem(LPDRAWITEMSTRUCT pDrawItemStruct, const M
 	if (csText.IsEmpty())
 		return;
 
-	CFont* pFont = AppFonts::Inst().Get(Font_Body);
-	HFONT hOldFont = (HFONT)::SelectObject(pDC->GetSafeHdc(), pFont->GetSafeHandle());
+	HFONT hOldFont = (HFONT)::SelectObject(pDC->GetSafeHdc(), ControlFont(pDrawItemStruct->hwndItem));
 	::SetBkMode(pDC->GetSafeHdc(), TRANSPARENT);
 	::SetTextColor(pDC->GetSafeHdc(),
 		bDisabled ? theme.textDisabled
 		: bSelected ? theme.stateSelectedText
 		: theme.textPrimary);
 	::DrawTextW(pDC->GetSafeHdc(), csText, -1, &rcText,
-		DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+		DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
 	::SelectObject(pDC->GetSafeHdc(), hOldFont);
 }
 
 // ---------------------------------------------------------------------------
 // entry point
 
-LRESULT FluentOptionPaint::Paint(HWND hwnd, FluentControlState* pState)
+LRESULT FluentOptionPaint::Paint(HWND hwnd, const FluentControlState& state)
 {
-	if (hwnd == NULL || pState == NULL)
+	CPaintDC paint(CWnd::FromHandle(hwnd));
+	if (paint.GetSafeHdc() == nullptr)
 		return 0;
 
-	HDC hdc = ::GetDC(hwnd);
-	if (hdc == NULL)
-		return 0;
-
-	// Double buffered through a memory dc: these are the only owner-drawn
-	// controls in the dialog, and a checkbox repainting straight to the screen
-	// dc flickers visibly against the themed dialog background.
 	CRect rc;
-	::GetClientRect(hwnd, &rc);
+	if (!::GetClientRect(hwnd, &rc) || rc.IsRectEmpty())
+		return 0;
 
-	CDC dc;
-	dc.CreateCompatibleDC(CDC::FromHandle(hdc));
+	// 离屏缓冲不可用时直接绘制，避免已验证的更新区域留白。
 	CBitmap bmp;
-	bmp.CreateCompatibleBitmap(CDC::FromHandle(hdc), max(1, rc.Width()), max(1, rc.Height()));
-	CBitmap* pOldBmp = dc.SelectObject(&bmp);
+	CDC dc;
+	CBitmap* pOldBmp = nullptr;
+	if (dc.CreateCompatibleDC(&paint) && bmp.CreateCompatibleBitmap(&paint, rc.Width(), rc.Height()))
+		pOldBmp = dc.SelectObject(&bmp);
+	HDC target = pOldBmp ? dc.GetSafeHdc() : paint.GetSafeHdc();
 
 	const Metrics m = GetMetrics(hwnd);
 
 	// The dialog background is behind us; the control rect is not opaque, so
 	// fill with the same colour the dialog paints rather than leaving the
 	// bitmap's undefined contents behind.
-	FillSolid(dc.GetSafeHdc(), rc, CGetSetOptions::m_Theme.GetTokenSnapshot().surfaceBase);
+	FillSolid(target, rc, CGetSetOptions::m_Theme.GetTokenSnapshot().surfaceBase);
 
-	switch (pState->kind)
+	switch (state.kind)
 	{
-	case FK_CheckBox:
-	{
-		BOOL bChecked = ::SendMessageW(hwnd, BM_GETCHECK, 0, 0) == BST_CHECKED;
-		PaintCheckBox(dc.GetSafeHdc(), rc, m, *pState, bChecked != FALSE);
-		break;
-	}
-	case FK_Radio:
+	case FluentOptionKind::CheckBox:
 	{
 		BOOL bChecked = ::SendMessageW(hwnd, BM_GETCHECK, 0, 0) == BST_CHECKED;
-		PaintRadio(dc.GetSafeHdc(), rc, m, *pState, bChecked != FALSE);
+		PaintCheckBox(target, rc, m, state, bChecked != FALSE);
 		break;
 	}
-	case FK_Combo:
-		PaintComboFieldImpl(dc.GetSafeHdc(), rc, m, hwnd, *pState);
+	case FluentOptionKind::Radio:
+	{
+		BOOL bChecked = ::SendMessageW(hwnd, BM_GETCHECK, 0, 0) == BST_CHECKED;
+		PaintRadio(target, rc, m, state, bChecked != FALSE);
 		break;
-	case FK_Button:
-		PaintButton(dc.GetSafeHdc(), rc, m, *pState, ::GetDlgCtrlID(hwnd));
+	}
+	case FluentOptionKind::Combo:
+		PaintComboFieldImpl(target, rc, m, hwnd, state);
+		break;
+	case FluentOptionKind::Button:
+		PaintButton(target, rc, m, state, ::GetDlgCtrlID(hwnd));
 		break;
 	default:
 		break;
 	}
 
-	::BitBlt(hdc, 0, 0, rc.Width(), rc.Height(), dc.GetSafeHdc(), 0, 0, SRCCOPY);
-
-	dc.SelectObject(pOldBmp);
-	::ReleaseDC(hwnd, hdc);
-	return 1;
-}
-
-LRESULT FluentOptionPaint::EraseBkgnd(HWND hwnd, FluentControlState* /*pState*/)
-{
-	// Every Paint* path fills its whole clip area, so there is nothing to erase
-	// and returning TRUE here is what keeps the dialog from flashing through.
-	(void)hwnd;
-	return TRUE;
+	if (pOldBmp)
+	{
+		::BitBlt(paint.GetSafeHdc(), 0, 0, rc.Width(), rc.Height(), target, 0, 0, SRCCOPY);
+		dc.SelectObject(pOldBmp);
+	}
+	return 0;
 }

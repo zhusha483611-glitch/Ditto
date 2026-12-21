@@ -8,6 +8,7 @@
 #include "Misc.h"
 #include "ProgressWnd.h"
 #include <algorithm>
+#include <unordered_set>
 #include "../Shared/TextConvert.h"
 #include "../resource.h"
 #include "CopyProperties.h"
@@ -171,7 +172,7 @@ void CDeleteClipData::LoadItems()
 	CppSQLite3Query q = theApp.m_db.execQueryEx(_T("SELECT Main.lID, Main.mText, Main.lDate, Main.lastPasteDate, Main.QuickPasteText, Data.lID AS DataID, Data.strClipBoardFormat, length(Data.ooData) AS DataLength ")
 													_T("FROM Data ")
 													_T("INNER JOIN Main on Main.lID = Data.lParentID ")
-													_T("ORDER BY length(ooData) DESC"));
+													_T("ORDER BY length(ooData) DESC, Data.lID ASC"));
 
 	int row = 0;
 	while (q.eof() == false)
@@ -226,7 +227,6 @@ void CDeleteClipData::CloseDescriptionWindow()
 void CDeleteClipData::OnSize(UINT nType, int cx, int cy)
 {
 	// Skip our own resizer pass while CFluentDialog::OnDpiChanged is rescaling;
-	// see CScriptEditor::OnSize.
 	if (IsRescaling())
 	{
 		// The children were just rescaled proportionally, so the resizer's
@@ -448,7 +448,9 @@ void CDeleteClipData::OnLvnKeydownList2(NMHDR *pNMHDR, LRESULT *pResult)
 
 void CDeleteClipData::OnLvnItemchangedList2(NMHDR *pNMHDR, LRESULT *pResult)
 {
-	LPNMLISTVIEW pNMLV = reinterpret_cast<LPNMLISTVIEW>(pNMHDR);
+	*pResult = 0;
+	if (m_sorting)
+		return;
 	
 	POSITION pos = m_clipList.GetFirstSelectedItemPosition();
 	__int64 selectedDataSize = 0;
@@ -745,134 +747,39 @@ void CDeleteClipData::OnBnClickedCheckDataFormat()
 	::SetFocus(::GetDlgItem(m_hWnd, IDC_COMBO_DATA_FORMAT));
 }
 
-static bool SortByIDDesc(const CDeleteData& a1, const CDeleteData& a2)
-{
-	return a1.m_lID > a2.m_lID;
-}
-static bool SortByIDAsc(const CDeleteData& a1, const CDeleteData& a2)
-{
-	return a1.m_lID < a2.m_lID;
-}
-
-
-static bool SortByTitleDesc(const CDeleteData& a1, const CDeleteData& a2)
-{
-	return a1.m_Desc > a2.m_Desc;
-}
-static bool SortByTitleAsc(const CDeleteData& a1, const CDeleteData& a2)
-{
-	return a1.m_Desc < a2.m_Desc;
-}
-
-
-static bool SortByQuickPasteDesc(const CDeleteData& a1, const CDeleteData& a2)
-{
-	return a1.m_quickPasteText > a2.m_quickPasteText;
-}
-
-static bool SortByQuickPasteAsc(const CDeleteData& a1, const CDeleteData& a2)
-{
-	return a1.m_quickPasteText < a2.m_quickPasteText;
-}
-
-static bool SortByCreatedDateDesc(const CDeleteData& a1, const CDeleteData& a2)
-{
-	return a1.m_createdDateTime > a2.m_createdDateTime;
-}
-
-static bool SortByLastUsedDateDesc(const CDeleteData& a1, const CDeleteData& a2)
-{
-	return a1.m_lastUsedDateTime > a2.m_lastUsedDateTime;
-}
-
-static bool SortByFormatDesc(const CDeleteData& a1, const CDeleteData& a2)
-{
-	return a1.m_clipboardFormat > a2.m_clipboardFormat;
-}
-
-static bool SortByDataSizeDesc(const CDeleteData& a1, const CDeleteData& a2)
-{
-	return a1.m_dataSize > a2.m_dataSize;
-}
-
-
-
-static bool SortByCreatedDateAsc(const CDeleteData& a1, const CDeleteData& a2)
-{
-	return a1.m_createdDateTime < a2.m_createdDateTime;
-}
-
-static bool SortByLastUsedDateAsc(const CDeleteData& a1, const CDeleteData& a2)
-{
-	return a1.m_lastUsedDateTime < a2.m_lastUsedDateTime;
-}
-
-static bool SortByFormatAsc(const CDeleteData& a1, const CDeleteData& a2)
-{
-	return a1.m_clipboardFormat < a2.m_clipboardFormat;
-}
-
-static bool SortByDataSizeAsc(const CDeleteData& a1, const CDeleteData& a2)
-{
-	return a1.m_dataSize < a2.m_dataSize;
-}
-
-bool desc = true;
 void CDeleteClipData::OnLvnColumnclickList2(NMHDR *pNMHDR, LRESULT *pResult)
 {
-	HD_NOTIFY *phdn = (HD_NOTIFY *)pNMHDR;
-
-	switch (phdn->iItem)
-	{
-	case 0:
-		if (desc)
-			std::sort(m_data.begin(), m_data.end(), SortByIDDesc);
-		else
-			std::sort(m_data.begin(), m_data.end(), SortByIDAsc);
-		break;
-	case 1:
-		if(desc)
-			std::sort(m_data.begin(), m_data.end(), SortByTitleDesc);
-		else
-			std::sort(m_data.begin(), m_data.end(), SortByTitleAsc);
-		break;
-	case 2:
-		if (desc)
-			std::sort(m_data.begin(), m_data.end(), SortByQuickPasteDesc);
-		else
-			std::sort(m_data.begin(), m_data.end(), SortByQuickPasteAsc);
-		break;
-	case 3:
-		if(desc)
-			std::sort(m_data.begin(), m_data.end(), SortByCreatedDateDesc);
-		else
-			std::sort(m_data.begin(), m_data.end(), SortByCreatedDateAsc);
-		break;
-	case 4:
-		if(desc)
-			std::sort(m_data.begin(), m_data.end(), SortByLastUsedDateDesc);
-		else
-			std::sort(m_data.begin(), m_data.end(), SortByLastUsedDateAsc);
-		break;
-	case 5:
-		if(desc)
-			std::sort(m_data.begin(), m_data.end(), SortByFormatDesc);
-		else
-			std::sort(m_data.begin(), m_data.end(), SortByFormatAsc);
-		break;
-	case 6:
-		if(desc)
-			std::sort(m_data.begin(), m_data.end(), SortByDataSizeDesc);
-		else
-			std::sort(m_data.begin(), m_data.end(), SortByDataSizeAsc);
-		break;
-	}
-	
-	desc = !desc;
-
-	m_clipList.SetItemCountEx((int)m_data.size(), 0);
-
 	*pResult = 0;
+	if (m_applyingDelete || !m_sort.Click(reinterpret_cast<HD_NOTIFY*>(pNMHDR)->iItem))
+		return;
+
+	// 同一个剪贴板条目可能有多个格式，删除选择必须跟随 Data.lID。
+	const auto dataId = [this](int row) {
+		return row >= 0 && row < static_cast<int>(m_data.size()) ? m_data[row].m_DatalID : -1L;
+	};
+	const long focused = dataId(m_clipList.GetNextItem(-1, LVNI_FOCUSED));
+	const long anchor = dataId(m_clipList.GetSelectionMark());
+	std::unordered_set<long> selected;
+	POSITION pos = m_clipList.GetFirstSelectedItemPosition();
+	while (pos)
+		selected.insert(dataId(m_clipList.GetNextSelectedItem(pos)));
+
+	m_sort.Apply(m_data);
+	m_sorting = true;
+	m_clipList.SetItemCountEx(static_cast<int>(m_data.size()), 0);
+	m_clipList.SetItemState(-1, 0, LVIS_SELECTED | LVIS_FOCUSED);
+	for (int row = 0; row < static_cast<int>(m_data.size()); ++row)
+	{
+		const long id = m_data[row].m_DatalID;
+		if (selected.count(id))
+			SetSelection(row);
+		if (id == focused)
+			SetCaret(row);
+		if (id == anchor)
+			ListView_SetSelectionMark(m_clipList.GetSafeHwnd(), row);
+	}
+	m_sorting = false;
+	m_clipList.Invalidate();
 }
 
 

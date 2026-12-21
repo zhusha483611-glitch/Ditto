@@ -3,6 +3,18 @@
 #include "DialogResizer.h"
 #include "FluentButton.h"
 
+struct FluentDialogTheme
+{
+	CBrush background;
+	CBrush control;
+	COLORREF base = 0;
+	COLORREF elevated = 0;
+	HFONT body = NULL;
+
+	void Refresh(CWnd& window);
+	HBRUSH ControlColor(CDC* dc, CWnd* child, UINT type);
+};
+
 // CFluentDialog / CFluentPropertyPage: themed dialog bases (plan section 4.3).
 // Subclasses switch their base class and keep ddx unchanged; they get
 //  - the app font pushed onto all children
@@ -18,6 +30,7 @@ public:
 	CFluentDialog();
 	CFluentDialog(UINT nIDTemplate, CWnd* pParentWnd = NULL);
 	CFluentDialog(LPCTSTR lpszTemplateName, CWnd* pParentWnd = NULL);
+	virtual void RefreshThemeColors();
 
 	void SetResizer(CDialogResizer* pResizer) { m_pResizer = pResizer; }
 
@@ -29,7 +42,9 @@ protected:
 	afx_msg void OnSize(UINT nType, int cx, int cy);
 	afx_msg LRESULT OnDpiChanged(WPARAM wParam, LPARAM lParam);
 
-	void ApplyFluentStyle();
+	afx_msg void OnDestroy();
+	afx_msg void OnDrawItem(int id, LPDRAWITEMSTRUCT item);
+	afx_msg void OnMeasureItem(int id, LPMEASUREITEMSTRUCT item);
 	void WireFluentButtons();
 	void RescaleChildren(const CRect& rcOldClient, const CRect& rcNewClient);
 
@@ -41,8 +56,7 @@ protected:
 	// their own pass while this is set.
 	bool IsRescaling() const { return m_bRescaling; }
 
-	CBrush m_brBackground;
-	CBrush m_brControl;
+	FluentDialogTheme m_colors;
 	CDialogResizer* m_pResizer;
 	bool m_bRescaling;
 
@@ -61,6 +75,7 @@ class CFluentPropertyPage : public CPropertyPage
 public:
 	CFluentPropertyPage();
 	CFluentPropertyPage(UINT nIDTemplate, UINT nIDCaption = 0, DWORD dwSize = sizeof(PROPSHEETPAGE));
+	void RefreshThemeColors();
 
 protected:
 	virtual BOOL OnInitDialog();
@@ -69,13 +84,15 @@ protected:
 	afx_msg HBRUSH OnCtlColor(CDC* pDC, CWnd* pWnd, UINT nCtlColor);
 	afx_msg LRESULT OnDpiChanged(WPARAM wParam, LPARAM lParam);
 
-	void ApplyFluentStyle();
+	afx_msg void OnDestroy();
+	afx_msg void OnDrawItem(int id, LPDRAWITEMSTRUCT item);
+	afx_msg void OnMeasureItem(int id, LPMEASUREITEMSTRUCT item);
+	afx_msg LRESULT OnDpiChangedAfterParent(WPARAM, LPARAM);
 	void RescaleChildren(const CRect& rcOldClient, const CRect& rcNewClient);
 
 	bool IsRescaling() const { return m_bRescaling; }
 
-	CBrush m_brBackground;
-	CBrush m_brControl;
+	FluentDialogTheme m_colors;
 	bool m_bRescaling;
 
 	DECLARE_MESSAGE_MAP()

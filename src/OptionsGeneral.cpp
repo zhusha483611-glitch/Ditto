@@ -314,9 +314,15 @@ BOOL COptionsGeneral::OnApply()
 		}
 		else
 		{
-			if(ValidDB(resolvedPath) == FALSE)
+			const DatabaseValidationResult validation = ValidateDB(resolvedPath);
+			if(validation == DatabaseValidationResult::Invalid)
 			{
 				MessageBox(_T("Invalid Database"), _T("Ditto"), MB_OK);
+				m_ePath.SetFocus();
+				return FALSE;
+			}
+			else if (validation == DatabaseValidationResult::Busy)
+			{
 				m_ePath.SetFocus();
 				return FALSE;
 			}
@@ -408,12 +414,13 @@ void COptionsGeneral::OnGetPath()
 	CString csPath(FileName.lpstrFile);
 	if(FileExists(csPath))
 	{
-		if(ValidDB(csPath) == FALSE)
+		const DatabaseValidationResult validation = ValidateDB(csPath);
+		if(validation == DatabaseValidationResult::Invalid)
 		{
 			MessageBox(_T("Invalid Database"), _T("Ditto"), MB_OK);
 			m_ePath.SetFocus();
 		}
-		else
+		else if (validation == DatabaseValidationResult::Valid)
 		{
 			m_ePath.SetWindowText(csPath);	
 		}
@@ -688,7 +695,7 @@ void COptionsGeneral::OnBnClickedButtonPreviewTheme()
 	{
 		CQPasteWnd* pPasteWnd = theApp.m_pMainFrame->m_quickPaste.m_pwndPaste;
 
-		// If the window doesn't exist yet, create/show it first (will load persisted theme)
+		// 预览前先创建快速粘贴窗口。
 		if (pPasteWnd == NULL || IsWindow(pPasteWnd->m_hWnd) == FALSE)
 		{
 			theApp.m_pMainFrame->m_quickPaste.ShowQPasteWnd(theApp.m_pMainFrame, true, false, TRUE);
@@ -709,21 +716,11 @@ void COptionsGeneral::OnBnClickedButtonPreviewTheme()
 
 void COptionsGeneral::OnCbnSelchangeComboTheme()
 {
-	// If the Ditto window is currently visible, update the theme live
-	if (theApp.m_pMainFrame != NULL && theApp.m_pMainFrame->m_quickPaste.IsWindowVisibleEx())
+	// 已开始预览时，隐藏快速粘贴窗口后继续跟踪下拉框的选择。
+	if (theApp.m_pMainFrame != NULL &&
+		(theApp.m_pMainFrame->m_quickPaste.IsWindowVisibleEx() || (m_pParent && m_pParent->m_themePreviewed)))
 	{
 		ApplySelectedThemeToPreview();
-		
-		// Refresh the window to apply the new theme
-		if (theApp.m_pMainFrame->m_quickPaste.m_pwndPaste != NULL)
-		{
-			theApp.m_pMainFrame->m_quickPaste.m_pwndPaste->RefreshThemeColors();
-		}
-
-		// The nav background brush is cached once at sheet init; rebuild it so
-		// an options dialog left open across a theme change drops the old colour.
-		if (m_pParent != NULL)
-			m_pParent->RefreshThemeColors();
 	}
 }
 
@@ -738,6 +735,5 @@ void COptionsGeneral::ApplySelectedThemeToPreview()
 		}
 	}
 	
-	// Load the selected theme
-	CGetSetOptions::m_Theme.Load(csTheme, false, true);
+	theApp.m_pMainFrame->PreviewTheme(csTheme);
 }

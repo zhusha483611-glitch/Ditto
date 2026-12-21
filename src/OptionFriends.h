@@ -6,8 +6,6 @@
 #endif // _MSC_VER > 1000
 // OptionFriends.h : header file
 //
-#include "OptionsSheet.h"
-
 /////////////////////////////////////////////////////////////////////////////
 // COptionFriends dialog
 
@@ -20,7 +18,6 @@ class COptionFriends : public CFluentPropertyPage
 // Construction
 public:
 	COptionFriends();
-	~COptionFriends();
 
 // Dialog Data
 	//{{AFX_DATA(COptionFriends)
@@ -50,7 +47,6 @@ protected:
 	BOOL EditItem(int nItem);
 
 	CString m_csTitle;
-	COptionsSheet *m_pParent;
 	
 	// Generated message map functions
 	//{{AFX_MSG(COptionFriends)

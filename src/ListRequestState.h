@@ -1,8 +1,11 @@
 #pragma once
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -19,6 +22,7 @@ struct Request
 	int first = 0;
 	int count = 0;
 	bool firstPage = false;
+	int retryCount = 0;
 	std::vector<int> ids;
 };
 
@@ -27,6 +31,30 @@ struct Position
 	int id;
 	int index;
 };
+
+inline bool HasPositionConflict(const std::vector<int>& loadedIds,
+	const std::vector<Position>& requestedPositions)
+{
+	std::unordered_map<int, int> firstRowById;
+	std::unordered_set<int> duplicateIds;
+	for (std::size_t row = 0; row < loadedIds.size(); ++row)
+	{
+		const int id = loadedIds[row];
+		if (id <= 0)
+			continue;
+		if (!firstRowById.emplace(id, static_cast<int>(row)).second)
+			duplicateIds.insert(id);
+	}
+	for (const Position& position : requestedPositions)
+	{
+		if (duplicateIds.count(position.id) != 0)
+			return true;
+		const auto loaded = firstRowById.find(position.id);
+		if (loaded != firstRowById.end() && loaded->second != position.index)
+			return true;
+	}
+	return false;
+}
 
 struct RestoreSnapshot
 {
@@ -72,11 +100,12 @@ public:
 		m_requests.push_back(std::move(request));
 	}
 
-	void QueueCount()
+	void QueueCount(int retryCount = 0)
 	{
 		Request request;
 		request.generation = m_generation;
 		request.kind = Kind::Count;
+		request.retryCount = retryCount;
 		m_requests.push_back(std::move(request));
 	}
 
@@ -124,6 +153,22 @@ public:
 			return false;
 		m_positions = std::move(positions);
 		m_restoreReady = true;
+		return true;
+	}
+
+	bool CancelRestore(Generation generation)
+	{
+		if (!Accepts(generation))
+			return false;
+		m_requests.erase(std::remove_if(m_requests.begin(), m_requests.end(),
+			[generation](const Request& request) {
+				return request.generation == generation && request.kind == Kind::Restore;
+			}), m_requests.end());
+		m_pendingRestore = {};
+		m_positions.clear();
+		m_hasRestore = false;
+		m_restoreQueued = false;
+		m_restoreReady = false;
 		return true;
 	}
 

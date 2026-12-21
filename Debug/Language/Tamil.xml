@@ -86,7 +86,6 @@
 		<Item English_Text = "Make Last Sticky Clip" ID = "32879">கடைசியாக ஒட்டும் இடைநிலைப் பலகையை உருவாக்கு</Item>
 		<Item English_Text = "Remove Sticky Setting" ID = "32880">ஒட்டும் அமைப்பை அகற்று</Item>
 		<Item English_Text = "Import/Export" ID = "-1">இறக்குமதி/ஏற்றுமதி</Item>
-		<Item English_Text = "View as QRCode" ID = "32887">QRCodeஆகக் காண்க</Item>
 		<Item English_Text = "Export Clip(s) to Text File" ID = "32889">இடைநிலைப் பலகை (களை) உரை கோப்பிற்கு ஏற்றுமதி செய்க</Item>
 		<Item English_Text = "Special Paste" ID = "-1">சிறப்பு ஒட்டுதல்</Item>
 		<Item English_Text = "UPPER CASE" ID = "32912">மேல் வழக்கு</Item>
@@ -258,7 +257,6 @@
 		<Item English_Text = "Group Password" ID = "2054">குழு கடவுச்சொல்</Item>
 		<Item English_Text = "If you are receiving clips from computers where your group password does not match, enter additional group passwords separated by commas" ID = "2055">உங்கள் குழு கடவுச்சொல் பொருந்தாத கணினிகளிலிருந்து இடைநிலைப் பலகைபுகளைப் பெறுகிறீர்கள் என்றால், காற்புள்ளிகளால் பிரிக்கப்பட்ட கூடுதல் குழு கடவுச்சொற்களை உள்ளிடவும்</Item>
 		<Item English_Text = "Receive Passwords" ID = "2056">கடவுச்சொற்களைப் பெறுக</Item>
-		<Item English_Text = "If Send All Copies is selected then all copies from this computer will be sent to the other computer.  If that is not selected then it will just be in the right click menu to send a copy to that computer." ID = "2057">எல்லா நகல்களையும் அனுப்பு தேர்ந்தெடுக்கப்பட்டால், இந்த கணினியிலிருந்து அனைத்து நகல்களும் மற்ற கணினிக்கு அனுப்பப்படும். அது தேர்ந்தெடுக்கப்படவில்லை என்றால், அந்த கணினிக்கு ஒரு நகலை அனுப்ப வலது கிளிக் மெனுவில் இருக்கும்.</Item>
 		<Item English_Text = "Log Send Receive Commands" ID = "1042">பதிவு அனுப்பு கட்டளைகளை அனுப்பு</Item>
 		<Item English_Text = "Friends" ID = "-1" PropertyPage = "true">நண்பர்கள்</Item>
 		//Added in 12-17-16
@@ -268,7 +266,6 @@
 	</Ditto_Options_Friends>
 	
 	<Ditto_Options_Friends_Detail>
-		<Item English_Text = "Send All Copies to this friend" ID = "1015">எல்லா நகல்களையும் இந்த நண்பருக்கு அனுப்பு</Item>
 		<Item English_Text = "IP/Name" ID = "2052">ஐபி / பெயர்</Item>
 		<Item English_Text = "Description" ID = "2053">விளக்கம்</Item>
 		<Item English_Text = "Friend Details" ID = "-1">நண்பர் விவரங்கள்</Item>
@@ -370,7 +367,6 @@
 		<Item English_Text = "Groups" ID = "GroupsTooltip">குழுக்கள்</Item>
 		//New strings added in 3.17 2-28-10
 		<Item English_Text = "Search" ID = "Search">தேடல்</Item>
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies">எல்லா நகல்களையும் அனுப்பு</Item>
 		<Item English_Text = "IP/Name" ID = "IP_Name">ஐபி / பெயர்</Item>
 		<Item English_Text = "Descriptions" ID = "Descriptions">விளக்கங்கள்</Item>
 		<Item English_Text = "Quick Paste Keyboard" ID = "QuickPasteKeyboardTitle">விரைவு ஒட்டு விசைப்பலகை</Item>
@@ -529,7 +525,6 @@
 		<Item English_Text = "Select Left File For Compare" ID = "31">ஒப்பிடுவதற்கு இடது கோப்பைத் தேர்ந்தெடுக்கவும்</Item>
 		<Item English_Text = "Select Right File And Do Compare" ID = "32">சரியான கோப்பைத் தேர்ந்தெடுத்து ஒப்பிடுக</Item>
 		<Item English_Text = "Export To Text File" ID = "33">உரை கோப்பிற்கு ஏற்றுமதி</Item>
-		<Item English_Text = "Export To QR Code" ID = "34">QR குறியீட்டிற்கு ஏற்றுமதி செய்க</Item>
 		<Item English_Text = "Export To Google Translate" ID = "35">Google மொழிபெயர்ப்புக்கு ஏற்றுமதி</Item>
 		<Item English_Text = "Export To Image File" ID = "36">படக் கோப்பிற்கு ஏற்றுமதி</Item>
 		<Item English_Text = "Save Current Clipboard" ID = "37">தற்போதைய இடைநிலைப் பலகையைச் சேமி</Item>

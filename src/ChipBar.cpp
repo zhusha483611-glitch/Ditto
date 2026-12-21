@@ -97,7 +97,7 @@ void CChipBar::LayoutChips()
 	GetClientRect(rcClient);
 
 	CDC* pDC = GetDC();
-	CFont* pOld = pDC->SelectObject(AppFonts::Inst().Get(Font_Caption));
+	CFont* pOld = pDC->SelectObject(AppFonts::Inst().Get(Font_Caption, m_dpi->GetDPI()));
 
 	int chipHeight = m_dpi->Scale(22);
 	int top = (rcClient.Height() - chipHeight) / 2;
@@ -131,8 +131,10 @@ void CChipBar::OnPaint()
 
 	dc.FillSolidRect(&dc.m_ps.rcPaint, tokens.surfaceBase);
 
-	CFont* pFont = AppFonts::Inst().Get(Font_Caption);
-	int radius = m_dpi != NULL ? m_dpi->Scale(11) : 11;
+	if (!m_dpi)
+		return;
+	CFont* pFont = AppFonts::Inst().Get(Font_Caption, m_dpi->GetDPI());
+	int radius = m_dpi->Scale(11);
 
 	dc.SetBkMode(TRANSPARENT);
 	dc.SetTextColor(tokens.textSecondary);

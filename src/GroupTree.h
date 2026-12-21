@@ -23,6 +23,7 @@ public:
 // Operations
 public:
 	void FillTree();
+	void RefreshThemeColors();
 	void SetNotificationWndEx(HWND hWnd)	{ m_NotificationWnd = hWnd;	}
 	bool m_bHide;
 	int m_selectedFolderID;

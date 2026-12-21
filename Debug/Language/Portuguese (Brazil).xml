@@ -89,7 +89,6 @@
 		<Item English_Text = "Make Last Sticky Clip" ID = "32879">Tornar o último item fixo</Item>
 		<Item English_Text = "Remove Sticky Setting" ID = "32880">Remover configuração de item fixo</Item>
 		<Item English_Text = "Import/Export" ID = "-1">Importar/Exportar</Item>
-		<Item English_Text = "View as QRCode" ID = "32887">Visualizar como código QR</Item>
 		<Item English_Text = "Export Clip(s) to Text File" ID = "32889">Exportar item(ns) para arquivo de texto</Item>
 		
 		//Added 12/17/16
@@ -301,7 +300,6 @@
 		<Item English_Text = "Group Password" ID = "2054">Senha do srupo</Item>
 		<Item English_Text = "If you are receiving clips from computers where your group password does not match, enter additional group passwords separated by commas" ID = "2055">Se você estiver recebendo itens de computadores onde a senha do seu grupo não corresponde, insira senhas de grupo adicionais separadas por vírgulas</Item>
 		<Item English_Text = "Receive Passwords" ID = "2056">Senhas de Recebimento</Item>
-		<Item English_Text = "If Send All Copies is selected then all copies from this computer will be sent to the other computer.  If that is not selected then it will just be in the right click menu to send a copy to that computer." ID = "2057">Se "Enviar todas as cópias" estiver selecionado, todas as cópias deste computador serão enviadas para o outro computador. Se não estiver selecionado, estará apenas no menu de clique com o botão direito para enviar uma cópia para esse computador.</Item>
 		<Item English_Text = "Log Send Receive Commands" ID = "1042">Registrar comandos de envio e recebimento</Item>
 		<Item English_Text = "Friends" ID = "-1" PropertyPage = "true">Amigos</Item>
 		
@@ -313,7 +311,6 @@
 		
 	</Ditto_Options_Friends>
 	<Ditto_Options_Friends_Detail>
-		<Item English_Text = "Send All Copies to this friend" ID = "1015">Enviar todas as cópias para este amigo</Item>
 		<Item English_Text = "IP/Name" ID = "2052">IP/Nome</Item>
 		<Item English_Text = "Description" ID = "2053">Descrição</Item>
 		<Item English_Text = "Friend Details" ID = "-1">Detalhes do amigo</Item>
@@ -418,7 +415,6 @@
 		
 		//New strings added in 3.17 2-28-10
 		<Item English_Text = "Search" ID = "Search">Pesquisar</Item>
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies">Enviar todas as cópias</Item>
         <Item English_Text = "IP/Name" ID = "IP_Name">IP/Nome</Item>
         <Item English_Text = "Descriptions" ID = "Descriptions">Descrições</Item>
 		
@@ -629,7 +625,6 @@
 		<Item English_Text = "Select Left File For Compare" ID = "31">Selecionar arquivo à esquerda para comparar</Item>
 		<Item English_Text = "Select Right File And Do Compare" ID = "32">Selecionar arquivo à direita e fazer comparação</Item>
 		<Item English_Text = "Export To Text File" ID = "33">Exportar para arquivo de texto</Item>
-		<Item English_Text = "Export To QR Code" ID = "34">Exportar para código QR</Item>
 		<Item English_Text = "Export To Google Translate" ID = "35">Exportar para o Google Tradutor</Item>
 		<Item English_Text = "Export To Image File" ID = "36">Exportar para arquivo de imagem</Item>
 		<Item English_Text = "Save Current Clipboard" ID = "37">Salvar área de transferência atual</Item>

@@ -88,7 +88,6 @@
 		<Item English_Text = "Make Last Sticky Clip" ID = "32879">Przenieś na sam dół</Item>	
 		<Item English_Text = "Remove Sticky Setting" ID = "32880">Usuń ustawienia przyklejonych</Item>
 		<Item English_Text = "Import/Export" ID = "-1">Importuj/eksportuj</Item>	
-		<Item English_Text = "View as QRCode" ID = "32887">Pokaż jako barcode QR </Item>	
 		<Item English_Text = "Export Clip(s) to Text File" ID = "32889">Eksportuj klip(y) do pliku tekstowego</Item>	
 	
 		//Added 12/17/16
@@ -276,17 +275,14 @@
 		<Item English_Text = "Network Password" ID = "2054">Hasło sieciowe</Item>
 		<Item English_Text = "If you are receiving clips from computers where your network password does not match, enter additional network passwords separated by commas" ID = "2055">Jeżeli otrzymujesz klipy z innych komputerów a Twoje hasło nie pasuje, wpisz dodatkowe hasła sieciowe oddzielone przecinkami</Item>
 		<Item English_Text = "Receive Passwords" ID = "2056">Otrzymuj hasła</Item>
-		<Item English_Text = "If Send All Copies is selected then all copies from this computer will be sent to the other computer.  If that is not selected then it will just be in the right click menu to send a copy to that computer." ID = "2057">Jeśli wybrano wyślij wszystkie kopie, zostaną wysłane wszystkie pozycje z tego do innego komputera. W przeciwnym wypadku będzie możliwość wysłania pojedyńczych pozycji po kliknięciu na niej prawym klawiszem myszy.</Item>
 		<Item English_Text = "Log Send Receive Commands" ID = "1042">Rejestruj komendy wyślij/odbierz.</Item>
 		<Item English_Text = "Friends" ID = "-1" PropertyPage = "true">Przyjaciele</Item>
 		
 		//Added in 9-11-09
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies">Wyślij wszystkie kopie</Item>
         	<Item English_Text = "IP/Name" ID = "IP_Name">IP/Nazwa</Item>
         	<Item English_Text = "Descriptions" ID = "Descriptions">Opis</Item>
 	</Ditto_Options_Friends>
 	<Ditto_Options_Friends_Detail>
-		<Item English_Text = "Send All Copies to this friend" ID = "1015">Wyślij wszystkie kopie do tego Przyjaciela</Item>
 		<Item English_Text = "IP/Name" ID = "2052">IP/Nazwa</Item>
 		<Item English_Text = "Description" ID = "2053">Opis</Item>
 		<Item English_Text = "Friend Details" ID = "-1">Detale przyjaciela</Item>
@@ -388,7 +384,6 @@
 		
 		//New strings added in 3.17 2-28-10
 		<Item English_Text = "Search" ID = "Search"></Item>
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies"></Item>
         <Item English_Text = "IP/Name" ID = "IP_Name"></Item>
         <Item English_Text = "Descriptions" ID = "Descriptions"></Item>
 		<Item English_Text = "Quick Paste Keyboard" ID = "QuickPasteKeyboardTitle"></Item>
@@ -546,7 +541,6 @@
 		<Item English_Text = "Select Left File For Compare" ID = "31"></Item>
 		<Item English_Text = "Select Right File And Do Compare" ID = "32"></Item>
 		<Item English_Text = "Export To Text File" ID = "33"></Item>
-		<Item English_Text = "Export To QR Code" ID = "34"></Item>
 		<Item English_Text = "Export To Google Translate" ID = "35"></Item>
 		<Item English_Text = "Export To Image File" ID = "36"></Item>
 		<Item English_Text = "Save Current Clipboard" ID = "37"></Item>

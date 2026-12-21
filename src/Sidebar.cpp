@@ -1,5 +1,7 @@
 #include "stdafx.h"
 #include "Sidebar.h"
+#include "SidebarKeyboard.h"
+#include "Accels.h"
 #include "Fonts.h"
 #include "Options.h"
 
@@ -19,6 +21,8 @@ BEGIN_MESSAGE_MAP(CSidebar, CWnd)
 	ON_WM_MOUSEMOVE()
 	ON_WM_MOUSELEAVE()
 	ON_WM_SIZE()
+	ON_WM_SETFOCUS()
+	ON_WM_KILLFOCUS()
 END_MESSAGE_MAP()
 
 BOOL CSidebar::Create(CWnd* pParent, UINT nID)
@@ -27,7 +31,7 @@ BOOL CSidebar::Create(CWnd* pParent, UINT nID)
 		return FALSE;
 
 	if (CreateEx(0, AfxRegisterWndClass(CS_HREDRAW | CS_VREDRAW, ::LoadCursor(NULL, IDC_ARROW)),
-		NULL, WS_CHILD | WS_CLIPSIBLINGS, CRect(0, 0, 0, 0), pParent, nID) == FALSE)
+		NULL, WS_CHILD | WS_CLIPSIBLINGS | WS_TABSTOP, CRect(0, 0, 0, 0), pParent, nID) == FALSE)
 	{
 		return FALSE;
 	}
@@ -117,7 +121,8 @@ void CSidebar::OnPaint()
 	dc.FillSolidRect(rcClient.right - m_dpi->Scale(1), 0, m_dpi->Scale(1), rcClient.Height(), tokens.strokeDivider);
 
 	dc.SetBkMode(TRANSPARENT);
-	CFont* pFont = AppFonts::Inst().Get(Font_Caption);
+	CFont* pFont = AppFonts::Inst().Get(Font_Caption, m_dpi->GetDPI());
+	CFont* pOld = dc.SelectObject(pFont);
 
 	for (int i = 0; i < VIEW_COUNT; i++)
 	{
@@ -142,12 +147,21 @@ void CSidebar::OnPaint()
 			dc.FillSolidRect(rcHover, tokens.controlHover);
 		}
 
-		CFont* pOld = dc.SelectObject(pFont);
 		dc.SetTextColor(bActive ? tokens.textPrimary : tokens.textSecondary);
 		CRect rcText(rc);
 		rcText.left += m_dpi->Scale(10);
 		dc.DrawText(m_labels[i], rcText, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
-		dc.SelectObject(pOld);
+		if (bActive && ::GetFocus() == m_hWnd)
+		{
+			CRect rcFocus(rc);
+			rcFocus.DeflateRect(m_dpi->Scale(1), m_dpi->Scale(1));
+			CPen ring(PS_SOLID, m_dpi->Scale(2), tokens.accentDefault);
+			CPen* oldPen = dc.SelectObject(&ring);
+			CGdiObject* oldBrush = dc.SelectStockObject(NULL_BRUSH);
+			dc.Rectangle(rcFocus);
+			dc.SelectObject(oldBrush);
+			dc.SelectObject(oldPen);
+		}
 	}
 
 	// "groups" caption above the tree area
@@ -156,9 +170,37 @@ void CSidebar::OnPaint()
 
 	CRect rcCaption(rcGroups.left, rcGroups.top - m_dpi->Scale(24), rcGroups.right, rcGroups.top);
 	dc.SetTextColor(tokens.textSecondary);
-	CFont* pCaption = dc.SelectObject(AppFonts::Inst().Get(Font_Caption));
 	dc.DrawText(m_csGroupsCaption, rcCaption, DT_LEFT | DT_BOTTOM | DT_SINGLELINE | DT_NOPREFIX);
-	dc.SelectObject(pCaption);
+	dc.SelectObject(pOld);
+}
+
+BOOL CSidebar::PreTranslateMessage(MSG* message)
+{
+	// 父窗口会先于 WM_KEYDOWN 把 Enter 解释为粘贴。分组树的按键仍由树处理。
+	if (message->message == WM_KEYDOWN && message->hwnd == m_hWnd)
+	{
+		const bool modified = CAccels::GetKeyStateModifiers() != 0;
+		const int next = ditto::ui::MoveSidebarSelection(m_active, static_cast<int>(message->wParam), VIEW_COUNT, modified);
+		if (next >= 0)
+		{
+			if (next != m_active || message->wParam == VK_RETURN || message->wParam == VK_SPACE)
+				GetParent()->SendMessage(NM_SIDEBAR_VIEW_CLICKED, next, 0);
+			return TRUE;
+		}
+	}
+	return CWnd::PreTranslateMessage(message);
+}
+
+void CSidebar::OnSetFocus(CWnd* pOldWnd)
+{
+	CWnd::OnSetFocus(pOldWnd);
+	Invalidate(FALSE);
+}
+
+void CSidebar::OnKillFocus(CWnd* pNewWnd)
+{
+	CWnd::OnKillFocus(pNewWnd);
+	Invalidate(FALSE);
 }
 
 BOOL CSidebar::OnEraseBkgnd(CDC* /*pDC*/)
@@ -168,6 +210,8 @@ BOOL CSidebar::OnEraseBkgnd(CDC* /*pDC*/)
 
 void CSidebar::OnLButtonDown(UINT nFlags, CPoint point)
 {
+	SetFocus();
+
 	int view = ViewHitTest(point);
 	if (view >= 0)
 	{

@@ -19,9 +19,6 @@
     <ClCompile Include="src\AlphaBlend.cpp">
       <Filter>src</Filter>
     </ClCompile>
-    <ClCompile Include="src\AutoSendToClientThread.cpp">
-      <Filter>src</Filter>
-    </ClCompile>
     <ClCompile Include="src\BitmapHelper.cpp">
       <Filter>src</Filter>
     </ClCompile>
@@ -32,12 +29,6 @@
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="src\CF_UnicodeTextAggregator.cpp">
-      <Filter>src</Filter>
-    </ClCompile>
-    <ClCompile Include="src\ChaiScriptOnCopy.cpp">
-      <Filter>src</Filter>
-    </ClCompile>
-    <ClCompile Include="src\ChaiScriptXml.cpp">
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="src\Client.cpp">
@@ -98,15 +89,6 @@
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="src\DimWnd.cpp">
-      <Filter>src</Filter>
-    </ClCompile>
-    <ClCompile Include="src\DittoAddin.cpp">
-      <Filter>src</Filter>
-    </ClCompile>
-    <ClCompile Include="src\DittoAddins.cpp">
-      <Filter>src</Filter>
-    </ClCompile>
-    <ClCompile Include="src\DittoChaiScript.cpp">
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="src\DittoCopyBuffer.cpp">
@@ -301,9 +283,6 @@
     <ClCompile Include="src\QPasteWndThread.cpp">
       <Filter>src</Filter>
     </ClCompile>
-    <ClCompile Include="src\QRCodeViewer.cpp">
-      <Filter>src</Filter>
-    </ClCompile>
     <ClCompile Include="src\QuickPaste.cpp">
       <Filter>src</Filter>
     </ClCompile>
@@ -326,9 +305,6 @@
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="src\SaveAnimation.cpp">
-      <Filter>src</Filter>
-    </ClCompile>
-    <ClCompile Include="src\ScriptEditor.cpp">
       <Filter>src</Filter>
     </ClCompile>
     <ClCompile Include="src\ScrollHelper.cpp">
@@ -412,6 +388,12 @@
     <ClCompile Include="src\FluentOptionPaint.cpp">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="src\FluentOptionKind.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="src\FluentOptionSubclass.cpp">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="src\FluentDialog.cpp">
       <Filter>src</Filter>
     </ClCompile>
@@ -423,45 +405,6 @@
     </ClCompile>
     <ClCompile Include="src\sqlite\sqlite3mc_amalgamation.c">
       <Filter>src\sqlite</Filter>
-    </ClCompile>
-    <ClCompile Include="src\CreateQRCodeImage.cpp">
-      <Filter>src</Filter>
-    </ClCompile>
-    <ClCompile Include="src\QRCode\bitstream.c">
-      <Filter>src\QRCode</Filter>
-    </ClCompile>
-    <ClCompile Include="src\QRCode\mask.c">
-      <Filter>src\QRCode</Filter>
-    </ClCompile>
-    <ClCompile Include="src\QRCode\mmask.c">
-      <Filter>src\QRCode</Filter>
-    </ClCompile>
-    <ClCompile Include="src\QRCode\mqrspec.c">
-      <Filter>src\QRCode</Filter>
-    </ClCompile>
-    <ClCompile Include="src\QRCode\qrenc.c">
-      <Filter>src\QRCode</Filter>
-    </ClCompile>
-    <ClCompile Include="src\QRCode\qrencode.c">
-      <Filter>src\QRCode</Filter>
-    </ClCompile>
-    <ClCompile Include="src\QRCode\QRGenerator.cpp">
-      <Filter>src\QRCode</Filter>
-    </ClCompile>
-    <ClCompile Include="src\QRCode\qrinput.c">
-      <Filter>src\QRCode</Filter>
-    </ClCompile>
-    <ClCompile Include="src\QRCode\qrspec.c">
-      <Filter>src\QRCode</Filter>
-    </ClCompile>
-    <ClCompile Include="src\QRCode\rscode.c">
-      <Filter>src\QRCode</Filter>
-    </ClCompile>
-    <ClCompile Include="src\QRCode\rsecc.c">
-      <Filter>src\QRCode</Filter>
-    </ClCompile>
-    <ClCompile Include="src\QRCode\split.c">
-      <Filter>src\QRCode</Filter>
     </ClCompile>
     <ClCompile Include="src\RulerRichEditCtrl\FontComboBox.cpp">
       <Filter>src\RulerRichEditCtrl</Filter>
@@ -523,9 +466,6 @@
     <ClInclude Include="src\AlphaBlend.h">
       <Filter>src</Filter>
     </ClInclude>
-    <ClInclude Include="src\AutoSendToClientThread.h">
-      <Filter>src</Filter>
-    </ClInclude>
     <ClInclude Include="src\BitmapHelper.h">
       <Filter>src</Filter>
     </ClInclude>
@@ -541,16 +481,13 @@
     <ClInclude Include="src\CGdiPlusBitmap.h">
       <Filter>src</Filter>
     </ClInclude>
-    <ClInclude Include="src\ChaiScriptOnCopy.h">
-      <Filter>src</Filter>
-    </ClInclude>
-    <ClInclude Include="src\ChaiScriptXml.h">
-      <Filter>src</Filter>
-    </ClInclude>
     <ClInclude Include="src\Client.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="src\Clip.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ClipDuplicate.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="src\Clip_ImportExport.h">
@@ -607,6 +544,9 @@
     <ClInclude Include="src\DeleteClipData.h">
       <Filter>src</Filter>
     </ClInclude>
+    <ClInclude Include="src\DeleteClipDataSort.h">
+      <Filter>src</Filter>
+    </ClInclude>
     <ClInclude Include="src\DialogResizer.h">
       <Filter>src</Filter>
     </ClInclude>
@@ -614,15 +554,6 @@
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="src\DimWnd.h">
-      <Filter>src</Filter>
-    </ClInclude>
-    <ClInclude Include="src\DittoAddin.h">
-      <Filter>src</Filter>
-    </ClInclude>
-    <ClInclude Include="src\DittoAddins.h">
-      <Filter>src</Filter>
-    </ClInclude>
-    <ClInclude Include="src\DittoChaiScript.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="src\DittoCopyBuffer.h">
@@ -653,6 +584,15 @@
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="src\FluentOptionPaint.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="src\FluentOptionKind.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="src\FluentOptionSubclass.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="src\FontCachePolicy.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="src\FluentProgressBar.h">
@@ -853,9 +793,6 @@
     <ClInclude Include="src\QPasteWndThread.h">
       <Filter>src</Filter>
     </ClInclude>
-    <ClInclude Include="src\QRCodeViewer.h">
-      <Filter>src</Filter>
-    </ClInclude>
     <ClInclude Include="src\QuickPaste.h">
       <Filter>src</Filter>
     </ClInclude>
@@ -878,9 +815,6 @@
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="src\SaveAnimation.h">
-      <Filter>src</Filter>
-    </ClInclude>
-    <ClInclude Include="src\ScriptEditor.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="src\ScrollHelper.h">
@@ -946,7 +880,16 @@
     <ClInclude Include="src\ThemeTokens.h">
       <Filter>src</Filter>
     </ClInclude>
+    <ClInclude Include="src\ThemeRefreshPolicy.h">
+      <Filter>src</Filter>
+    </ClInclude>
     <ClInclude Include="src\ListLayoutMath.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="src\LayoutMath.h">
+      <Filter>src</Filter>
+    </ClInclude>
+    <ClInclude Include="src\OptionsLayoutMath.h">
       <Filter>src</Filter>
     </ClInclude>
     <ClInclude Include="src\ToolTipEx.h">
@@ -980,45 +923,6 @@
       <Filter>src\sqlite</Filter>
     </ClInclude>
     <ClInclude Include="resource.h" />
-    <ClInclude Include="src\CreateQRCodeImage.h">
-      <Filter>src</Filter>
-    </ClInclude>
-    <ClInclude Include="src\QRCode\bitstream.h">
-      <Filter>src\QRCode</Filter>
-    </ClInclude>
-    <ClInclude Include="src\QRCode\config.h">
-      <Filter>src\QRCode</Filter>
-    </ClInclude>
-    <ClInclude Include="src\QRCode\mask.h">
-      <Filter>src\QRCode</Filter>
-    </ClInclude>
-    <ClInclude Include="src\QRCode\mmask.h">
-      <Filter>src\QRCode</Filter>
-    </ClInclude>
-    <ClInclude Include="src\QRCode\mqrspec.h">
-      <Filter>src\QRCode</Filter>
-    </ClInclude>
-    <ClInclude Include="src\QRCode\qrencode.h">
-      <Filter>src\QRCode</Filter>
-    </ClInclude>
-    <ClInclude Include="src\QRCode\qrencode_inner.h">
-      <Filter>src\QRCode</Filter>
-    </ClInclude>
-    <ClInclude Include="src\QRCode\qrinput.h">
-      <Filter>src\QRCode</Filter>
-    </ClInclude>
-    <ClInclude Include="src\QRCode\qrspec.h">
-      <Filter>src\QRCode</Filter>
-    </ClInclude>
-    <ClInclude Include="src\QRCode\rscode.h">
-      <Filter>src\QRCode</Filter>
-    </ClInclude>
-    <ClInclude Include="src\QRCode\rsecc.h">
-      <Filter>src\QRCode</Filter>
-    </ClInclude>
-    <ClInclude Include="src\QRCode\split.h">
-      <Filter>src\QRCode</Filter>
-    </ClInclude>
     <ClInclude Include="src\RulerRichEditCtrl\FontComboBox.h">
       <Filter>src\RulerRichEditCtrl</Filter>
     </ClInclude>
@@ -1059,6 +963,9 @@
     <ClInclude Include="src\ModernScrollBar.h" />
     <ClInclude Include="src\ChipBar.h" />
     <ClInclude Include="src\Sidebar.h" />
+    <ClInclude Include="src\SidebarKeyboard.h">
+      <Filter>src</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="CP_Main.rc">
@@ -1539,9 +1446,6 @@
     </Filter>
     <Filter Include="src\sqlite">
       <UniqueIdentifier>{848b5476-81f3-45cf-9d47-96fd4e4f0f2e}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="src\QRCode">
-      <UniqueIdentifier>{4651147a-f9c4-41fe-a076-10be8ad8cfbb}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\RulerRichEditCtrl">
       <UniqueIdentifier>{f864d5e8-8cca-488e-b506-d8177e85262d}</UniqueIdentifier>

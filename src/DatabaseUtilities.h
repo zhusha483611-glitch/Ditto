@@ -21,8 +21,16 @@ CString GetDefaultDBName();
 BOOL OpenDatabase(CString csDB);
 BOOL IsDatabaseOpen();
 
+enum class DatabaseValidationResult
+{
+	Valid,
+	Invalid,
+	Busy
+};
+
 BOOL CheckDBExists(CString csDBPath);
-BOOL ValidDB(CString csPath, BOOL bUpgrade=TRUE);
+DatabaseValidationResult ValidateDB(CString csPath, BOOL bUpgrade=TRUE);
+DatabaseValidationResult ValidDB(CString csPath, BOOL bUpgrade=TRUE);
 BOOL CreateDB(CString csPath);
 
 BOOL CompactDatabase();

@@ -89,7 +89,6 @@
 		<Item English_Text = "Make Last Sticky Clip" ID = "32879">將剪貼黏貼於最後面</Item>	
 		<Item English_Text = "Remove Sticky Setting" ID = "32880">移除黏貼設定</Item>
 		<Item English_Text = "Import/Export" ID = "-1">匯入/匯出</Item>	
-		<Item English_Text = "View as QRCode" ID = "32887">以QR碼檢視</Item>	
 		<Item English_Text = "Export Clip(s) to Text File" ID = "32889">匯出剪貼內容為文字檔</Item>
 		
 		//Added 12/17/16
@@ -327,19 +326,16 @@
 		<Item English_Text = "Network Password" ID = "2054">網路密碼</Item>
 		<Item English_Text = "If you are receiving clips from computers where your network password does not match, enter additional network passwords separated by commas" ID = "2055">若由電腦接收的剪貼跟網路密碼簿不吻合, 輸入外加的網路密碼並以逗號分隔</Item>
 		<Item English_Text = "Receive Passwords" ID = "2056">接收密碼</Item>
-		<Item English_Text = "If Send All Copies is selected then all copies from this computer will be sent to the other computer.  If that is not selected then it will just be in the right click menu to send a copy to that computer." ID = "2057">若傳送所選取的所有複製內容則這些複製將由這台電腦傳送到到其他電腦.  若沒有選擇則將只能以右鍵選單來傳送一份複製給電腦.</Item>
 		<Item English_Text = "Log Send Receive Commands" ID = "1042">日誌傳送接收命令</Item>
 		<Item English_Text = "Friends" ID = "-1" PropertyPage = "true">好友</Item>
 		
 		//Added in 9-11-09
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies">傳送所有剪貼內容</Item>
         	<Item English_Text = "IP/Name" ID = "IP_Name">IP/名稱</Item>
         	<Item English_Text = "Descriptions" ID = "Descriptions">描述</Item>
 
 
 	</Ditto_Options_Friends>
 	<Ditto_Options_Friends_Detail>
-		<Item English_Text = "Send All Copies to this friend" ID = "1015">傳送所有複製內容給好友</Item>
 		<Item English_Text = "IP/Name" ID = "2052">IP/名稱</Item>
 		<Item English_Text = "Description" ID = "2053">描述</Item>
 		<Item English_Text = "Friend Details" ID = "-1">好友詳細資料</Item>
@@ -444,7 +440,6 @@
 		
 		//New strings added in 3.17 2-28-10
 		<Item English_Text = "Search" ID = "Search">搜索</Item>
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies">发送所有复制项</Item>
 		<Item English_Text = "IP/Name" ID = "IP_Name">IP/名称</Item>
 		<Item English_Text = "Descriptions" ID = "Descriptions">说明</Item>
 		
@@ -637,7 +632,6 @@
 		<Item English_Text = "Select Left File For Compare" ID = "31">选择用于比较的左侧文件</Item>
 		<Item English_Text = "Select Right File And Do Compare" ID = "32">选择右侧文件并进行比较</Item>
 		<Item English_Text = "Export To Text File" ID = "33">导出为文本文件</Item>
-		<Item English_Text = "Export To QR Code" ID = "34">生成二维码</Item>
 		<Item English_Text = "Export To Google Translate" ID = "35">导出到谷歌翻译</Item>
 		<Item English_Text = "Export To Image File" ID = "36">导出为图像文件</Item>
 		<Item English_Text = "Save Current Clipboard" ID = "37">保存当前剪贴板</Item>

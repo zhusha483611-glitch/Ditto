@@ -89,7 +89,6 @@
 		<Item English_Text = "Make Last Sticky Clip" ID = "32879">クリップ付箋の最後へ(&amp;L)</Item>	
 		<Item English_Text = "Remove Sticky Setting" ID = "32880">クリップ付箋をやめる(&amp;R)</Item>
 		<Item English_Text = "Import/Export" ID = "-1">インポート/エクスポート(&amp;I)</Item>	
-		<Item English_Text = "View as QRCode" ID = "32887">QRコードで表示(&amp;Q)</Item>	
 		<Item English_Text = "Export Clip(s) to Text File" ID = "32889">クリップをテキストファイルでエクスポート(&amp;T)</Item>	
 		
 		//Added 12/17/16
@@ -288,7 +287,6 @@
 		<Item English_Text = "Group Password" ID = "2054">ネットワークパスワード</Item>
 		<Item English_Text = "If you are receiving clips from computers where your group password does not match, enter additional group passwords separated by commas" ID = "2055">ネットワークパスワードが一致しないコンピュータからクリップを受信した場合、コンマで区切られた追加のネットワークパスワードを使用します。</Item>
 		<Item English_Text = "Receive Passwords" ID = "2056">受信パスワード</Item>
-		<Item English_Text = "If Send All Copies is selected then all copies from this computer will be sent to the other computer.  If that is not selected then it will just be in the right click menu to send a copy to that computer." ID = "2057">「すべてのコピーを送信する」 が選択されていれば、このコンピュータにおけるすべてのコピーはほかのコンピュータへと送信されます。 選択されていなければ、右クリックのメニューから別のコンピューターへと送信できます。</Item>
 		<Item English_Text = "Log Send Receive Commands" ID = "1042">送受信コマンドをログに記録</Item>
 		<Item English_Text = "Friends" ID = "-1" PropertyPage = "true">フレンド</Item>
 		
@@ -300,7 +298,6 @@
 			
 	</Ditto_Options_Friends>
 	<Ditto_Options_Friends_Detail>
-		<Item English_Text = "Send All Copies to this friend" ID = "1015">この人にコピーをすべて送信</Item>
 		<Item English_Text = "IP/Name" ID = "2052">IP/名前</Item>
 		<Item English_Text = "Description" ID = "2053">説明</Item>
 		<Item English_Text = "Friend Details" ID = "-1">フレンドの詳細</Item>
@@ -405,7 +402,6 @@
 		
 		//New strings added in 3.17 2-28-10
 		<Item English_Text = "Search" ID = "Search">検索</Item>
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies">コピーを全送信</Item>
         <Item English_Text = "IP/Name" ID = "IP_Name">IP/名前</Item>
         <Item English_Text = "Descriptions" ID = "Descriptions">説明</Item>
 		
@@ -598,7 +594,6 @@
 		<Item English_Text = "Select Left File For Compare" ID = "31">比較/左窓に選択</Item>
 		<Item English_Text = "Select Right File And Do Compare" ID = "32">比較/右窓に選択</Item>
 		<Item English_Text = "Export To Text File" ID = "33">エクスポート/テキストファイル</Item>
-		<Item English_Text = "Export To QR Code" ID = "34">エクスポート/QRコード</Item>
 		<Item English_Text = "Export To Google Translate" ID = "35">エクスポート/Google翻訳</Item>
 		<Item English_Text = "Export To Image File" ID = "36">エクスポート/画像ファイル</Item>
 		<Item English_Text = "Save Current Clipboard" ID = "37">現在のクリップボードを保存</Item>

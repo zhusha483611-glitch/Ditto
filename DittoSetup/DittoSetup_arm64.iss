@@ -76,7 +76,6 @@ Name: AddFireWallException; Description: Add Windows Firewall exception for Ditt
   ; vcpkg shared libs (zlib, tinyxml2 ports), applocal-copied next to Ditto.exe by the build; filenames follow the ports and change if ports/baseline change
   Source: ..\ARM64\Release\z.dll; DestDir: {app}; Check: InstallARM64; Flags: ignoreversion
   Source: ..\ARM64\Release\tinyxml2.dll; DestDir: {app}; Check: InstallARM64; Flags: ignoreversion
-  Source: ..\ARM64\Release\Addins\DittoUtil.dll; DestDir: {app}\Addins; Check: InstallARM64; Flags: ignoreversion
 
   ; "C:\Windows\sysnative" will be converted to "C:\Windows\System32"
   ; System32 stores a 64-bit DLL on x64 system
@@ -88,7 +87,6 @@ Name: AddFireWallException; Description: Add Windows Firewall exception for Ditt
 #ifndef bit64
   ; Source: ..\Release\Ditto.exe; DestDir: {app}; DestName: Ditto.exe; Flags: ignoreversion; AfterInstall: AddProgramToFirewall(ExpandConstant('{app}\Ditto.exe'), 'Ditto_FromInstaller_32');
   ; Source: ..\Release\ICU_Loader.dll; DestDir: {app}; Flags: ignoreversion
-  ; Source: ..\Release\Addins\DittoUtil.dll; DestDir: {app}\Addins; Flags: ignoreversion
 
   ; Source: C:\Windows\SysWOW64\vcruntime140.dll;  DestDir: {app}; Flags: ignoreversion
   ; Source: C:\Windows\SysWOW64\msvcp140.dll;  DestDir: {app}; Flags: ignoreversion

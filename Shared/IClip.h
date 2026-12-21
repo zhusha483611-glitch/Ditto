@@ -1,7 +1,19 @@
 #pragma once
 
-#include "DittoDefines.h"
+#include <afxwin.h>
 #include <gdiplus.h>
+
+class AddToDbStickyEnum
+{
+public:
+	enum AddToDbSticky
+	{
+		INVALID,
+		MAKE_TOP_STICKY,
+		MAKE_LAST_STICKY,
+		REPLACE_TOP_STICKY
+	};
+};
 
 //Contains the actual data of a clip format
 // Type is the type of clipboard format

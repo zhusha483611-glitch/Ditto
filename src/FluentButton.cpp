@@ -115,15 +115,12 @@ void CFluentButton::DrawItem(LPDRAWITEMSTRUCT pDrawItemStruct)
 	// -- they used to carry their own copies of the same colour and radius
 	// logic. The state is marshalled into the same struct the subclass path
 	// uses, which keeps one DrawItem implementation for both routes.
-	FluentControlState state;
+	FluentControlState state{};
 	state.hwnd = GetSafeHwnd();
-	state.kind = FK_Button;
+	state.kind = FluentOptionKind::Button;
 	state.bHover = m_bHover;
 	state.bPressed = m_bPressed;
-	state.bFocus = (pDrawItemStruct->itemState & ODS_FOCUS) != 0;
 	state.bEnabled = (pDrawItemStruct->itemState & ODS_DISABLED) == 0;
-	state.bMouseTracked = false;
-	state.hFont = NULL;
 
 	const FluentOptionPaint::Metrics metrics = FluentOptionPaint::GetMetrics(GetSafeHwnd());
 

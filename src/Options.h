@@ -2,7 +2,6 @@
 
 #include "Theme.h"
 #include "RegExFilterHelper.h"
-#include "ChaiScriptXml.h"
 #include <set>
 
 #define MAX_SEND_CLIENTS	15
@@ -11,10 +10,8 @@ class CSendClients
 public:
 	CSendClients()
 	{
-		bSendAll = FALSE;
 		bShownFirstError = FALSE;
 	}
-	BOOL bSendAll;
 	CString csIP;
 	CString csDescription;
 	BOOL bShownFirstError;
@@ -57,7 +54,6 @@ public:
 #define PATH_LOG_FILE		2
 #define PATH_LANGUAGE		3
 #define PATH_THEMES			8
-#define PATH_ADDINS			9
 #define PATH_DRAG_FILES		10
 #define PATH_CLIP_DIFF		11
 #define PATH_RESTORE_TEMP	12
@@ -240,8 +236,6 @@ public:
 	static BOOL		GetSendPasteOnFirstTenHotKeys();
 
 	static CSendClients m_SendClients[MAX_SEND_CLIENTS];
-	static long		m_lAutoSendClientCount;
-	static void		GetClientSendCount();
 	static void		SetSendClients(CSendClients Client, int nPos);
 	static CSendClients		GetSendClients(int nPos);
 
@@ -499,8 +493,6 @@ public:
 	static void		SetDiffApp(CString val);
 	static CString	GetDiffApp();
 
-	static void		SetQRCodeBorderPixels(int val);
-	static int	GetQRCodeBorderPixels();
 
 	static BOOL GetRegExTextSearch();
 	static void SetRegExTextSearch(BOOL val);
@@ -605,14 +597,6 @@ public:
 	static BOOL GetShowStartupMessage();
 	static void SetShowStartupMessage(int val);
 
-	static CChaiScriptXml m_copyScripts;
-	static CString GetCopyScriptsXml();
-	static void SetCopyScriptsXml(CString val);
-
-	static CChaiScriptXml m_pasteScripts;
-	static CString GetPasteScriptsXml();
-	static void SetPasteScriptsXml(CString val);
-
 	static long m_tooltipTimeout;
 	static long GetToolTipTimeout();
 	static void SetToolTipTimeout(int long);
@@ -697,7 +681,7 @@ public:
 	static CString GetIgnoreAnnoyingCFDIB(BOOL useCache = FALSE);
 	static CString m_ignoreAnnoyingCFDIB;
 	static void SetIgnoreAnnoyingCFDIB(CString val);
-	static set<CString> GetIgnoreAnnoyingCFDIBSet(BOOL useCache = FALSE);
+	static std::set<CString> GetIgnoreAnnoyingCFDIBSet(BOOL useCache = FALSE);
 
 	static BOOL GetRegexCaseInsensitive();
 	static void SetRegexCaseInsensitive(BOOL val);
@@ -720,8 +704,6 @@ public:
 	static BOOL SetRTFEditorPath(CString path);
 	static CString GetRTFEditorPath();
 
-	static BOOL SetQRCodeUrl(CString path);
-	static CString GetQRCodeUrl();
 
 	static void SetAppendRemoveComputerNameAndIPToDescription(BOOL val);
 	static BOOL GetAppendRemoveComputerNameAndIPToDescription();
@@ -753,4 +735,4 @@ public:
 };
 
 // global for easy access and for initialization of fast access variables
-extern CGetSetOptions g_Opt; 
+extern CGetSetOptions g_Opt;

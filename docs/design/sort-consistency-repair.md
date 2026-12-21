@@ -143,23 +143,40 @@
 
 所有命令从隔离工作树执行。完整命令、工作目录、退出码、耗时和日志路径见 `/tmp/opencode/ditto-sort-acceptance-20261206/manifest.json`；测试输入哈希见同目录 `source-sha256.json`。验证期间产品源码没有变化。
 
-通用编译命令为：
+从干净检出复现项目测试时，先创建仓库内的临时输出目录：
 
 ```bash
-g++ -std=c++17 -Wall -Wextra -Wpedantic -I src tests/test_<name>.cpp \
-  -o /tmp/opencode/ditto-sort-acceptance-20261206/test_<name>
-```
-
-`test_clip_order` 先执行下列 C 编译，再给上述 C++ 命令追加 `sqlite3mc.o -pthread -ldl -lm`：
-
-```bash
+mkdir -p build/sort-checks
 gcc -O0 -c src/sqlite/sqlite3mc_amalgamation.c \
-  -o /tmp/opencode/ditto-sort-acceptance-20261206/sqlite3mc.o -pthread
+  -o build/sort-checks/sqlite3mc.o -pthread
+g++ -std=c++17 -Wall -Wextra -Wpedantic -I src tests/test_clip_order.cpp \
+  build/sort-checks/sqlite3mc.o -pthread -ldl -lm \
+  -o build/sort-checks/test_clip_order
+g++ -std=c++17 -Wall -Wextra -Wpedantic -I src tests/test_clip_order_query_helpers.cpp \
+  build/sort-checks/sqlite3mc.o -pthread -ldl -lm \
+  -o build/sort-checks/test_clip_order_query_helpers
+for name in test_list_query_builder test_list_request_state test_paste_update_decision \
+    test_delete_clip_data_sort test_clip_duplicate test_clip_row_flags test_list_layout_math; do
+  g++ -std=c++17 -Wall -Wextra -Wpedantic -I src "tests/${name}.cpp" \
+    -o "build/sort-checks/${name}"
+done
+build/sort-checks/test_clip_order
+build/sort-checks/test_clip_order_query_helpers
+build/sort-checks/test_list_query_builder
+build/sort-checks/test_list_request_state
+build/sort-checks/test_paste_update_decision
+build/sort-checks/test_delete_clip_data_sort
+build/sort-checks/test_clip_duplicate
+build/sort-checks/test_clip_row_flags
+build/sort-checks/test_list_layout_math
 ```
+
+The `/tmp/opencode/...` logs and scripts cited below are historical evidence from the original review run. They are not required inputs for a clean-checkout reproduction.
 
 | 检查 | 结果 | 本次日志 |
 |---|---|---|
 | `test_clip_order` | 编译、执行均 0；bundled SQLite 3.53.2 | `test_clip_order_compile.log`、`test_clip_order_run.log` |
+| `test_clip_order_query_helpers` | 本工作树按上述命令编译、执行通过；bundled SQLite 3.53.2 | 上方仓库相对命令 |
 | `test_list_query_builder` | 编译、执行均 0 | `test_list_query_builder_compile.log`、`test_list_query_builder_run.log` |
 | `test_list_request_state` | 编译、执行均 0；不覆盖全部 UI 交错 | `test_list_request_state_compile.log`、`test_list_request_state_run.log` |
 | `test_paste_update_decision` | 编译、执行均 0 | `test_paste_update_decision_compile.log`、`test_paste_update_decision_run.log` |
@@ -217,7 +234,7 @@ gcc -O0 -c src/sqlite/sqlite3mc_amalgamation.c \
 
 ### 本轮最终复验结果与交付边界
 
-最终验证命令为 `python3 /tmp/opencode/ditto-sort-followup-20261206/run_final_checks.py`，从隔离工作树执行，退出 **0**。脚本在全部产品修改汇合并核对后执行 **15 条命令，全部退出 0**；六个编译日志均无警告或错误。
+历史复验曾由 `/tmp/opencode/ditto-sort-followup-20261206/run_final_checks.py` 执行并退出 **0**。该脚本和其探针输入不在仓库中，因此维护者不能从干净检出直接重跑这条命令。下表中的 `/tmp` 日志属于历史证据，项目测试应使用上面的仓库相对命令。
 
 | 检查 | 最终结果 | 证据（相对于 `/tmp/opencode/ditto-sort-followup-20261206/`） |
 |---|---|---|

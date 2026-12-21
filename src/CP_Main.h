@@ -17,7 +17,6 @@
 #include "ClipboardSaveRestore.h"
 #include "DittoCopyBuffer.h"
 #include "sqlite\CppSQLite3.h"
-#include "DittoAddins.h"
 #include "externalwindowtracker.h"
 #include "HotKeys.h"
 #include "UAC_Thread.h"
@@ -182,7 +181,6 @@ public:
 	CDittoCopyBuffer m_CopyBuffer;
 	void PumpMessageEx(HWND hWnd = NULL);
 
-	CDittoAddins m_Addins;
 
 	ULONG_PTR m_gdiplusToken;
 

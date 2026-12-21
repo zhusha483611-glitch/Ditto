@@ -4,6 +4,11 @@
 
 int main()
 {
+	assert(!ListRequest::HasPositionConflict({ 11, 22, -1, 44 }, { { 11, 0 }, { 22, 1 }, { 44, 3 } }));
+	assert(ListRequest::HasPositionConflict({ 11, 22, 44 }, { { 11, 2 } }));
+	assert(ListRequest::HasPositionConflict({ 11, 22, 11 }, { { 11, 0 } }));
+	assert(!ListRequest::HasPositionConflict({ -1, 0, 22 }, { { 22, 2 } }));
+
 	ListRequest::State state;
 	state.Invalidate();
 	const auto firstGeneration = state.Current();
@@ -119,6 +124,18 @@ int main()
 		hidden.Invalidate(true);
 		assert(!hidden.HasRestore() && !hidden.HasPendingRestore());
 	}
+
+	// A newer user selection cancels the queued restoration without changing
+	// the query generation, so its already-posted result cannot replace it.
+	state.Invalidate();
+	state.QueueRestore({ 41, 72 }, 99, false);
+	const auto userSelectionGeneration = state.Current();
+	assert(state.CompleteRestore(userSelectionGeneration, { { 41, 10 }, { 72, 20 }, { 99, 30 } }));
+	assert(state.CancelRestore(userSelectionGeneration));
+	assert(state.Accepts(userSelectionGeneration));
+	assert(!state.HasRestore() && !state.HasPendingRestore());
+	assert(!state.TakeRestore(userSelectionGeneration, positions, focusId, focusList));
+	assert(!state.Pop(request));
 
 	// A newer explicit selection/focus (including GoToEntry) supersedes a posted snapshot.
 	state.Invalidate();

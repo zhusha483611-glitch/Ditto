@@ -523,6 +523,32 @@ static void test_snapshot_accent_text_clears_surface()
 	CHECK_TRUE(ContrastRatio(snap.accentText, snap.surfaceBase) >= 4.5);
 }
 
+static void test_primary_text_audit_requires_seven_to_one()
+{
+	// #666666 on white is about 5.74:1: valid ordinary AA body text, but below
+	// the design's stricter 7:1 Text.Primary audit threshold.
+	const double ordinaryAa = ContrastRatio(RGB(0x66, 0x66, 0x66), RGB(0xFF, 0xFF, 0xFF));
+	CHECK_TRUE(ordinaryAa >= 4.5);
+	CHECK_TRUE(ordinaryAa < 7.0);
+	CHECK_TRUE(kPrimaryTextAuditMinContrast == 7.0);
+	CHECK_TRUE(ordinaryAa < kPrimaryTextAuditMinContrast);
+
+	// Built-in Fluent Light/Dark primary text must clear the same audit bar.
+	ditto::theme::ThemeSnapshotRequest lightReq;
+	lightReq.osDark = false;
+	lightReq.parsedXml = false;
+	lightReq.builtInAccent = RGB(0x00, 0x5F, 0xB8);
+	const ditto::theme::ThemeTokenSnapshot light = ditto::theme::BuildThemeSnapshot(lightReq);
+	CHECK_TRUE(ContrastRatio(light.textPrimary, light.surfaceBase) >= kPrimaryTextAuditMinContrast);
+
+	ditto::theme::ThemeSnapshotRequest darkReq;
+	darkReq.osDark = true;
+	darkReq.parsedXml = false;
+	darkReq.builtInAccent = RGB(0x4C, 0xC2, 0xFF);
+	const ditto::theme::ThemeTokenSnapshot dark = ditto::theme::BuildThemeSnapshot(darkReq);
+	CHECK_TRUE(ContrastRatio(dark.textPrimary, dark.surfaceBase) >= kPrimaryTextAuditMinContrast);
+}
+
 static void test_snapshot_selected_bg_separates_from_rows()
 {
 	// kMinSeparation = 1.25:1. Pin one walk ref exactly onto the pill's
@@ -565,6 +591,7 @@ int main()
 	test_no_focus_selection_stays_distinct();
 	test_snapshot_dark_flag_follows_surface();
 	test_snapshot_accent_text_clears_surface();
+	test_primary_text_audit_requires_seven_to_one();
 	test_snapshot_selected_bg_separates_from_rows();
 
 	if (g_failures > 0)

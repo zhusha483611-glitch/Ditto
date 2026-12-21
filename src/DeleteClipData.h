@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DialogResizer.h"
+#include "DeleteClipDataSort.h"
 #include "ShowTaskBarIcon.h"
 #include "afxwin.h"
 #include "ATLComTime.h"
@@ -56,6 +57,8 @@ protected:
 	HWND m_hWndParent;
 	CShowTaskBarIcon m_showTaskbar;
 	std::vector<CDeleteData> m_data;
+	DeleteClipDataSort m_sort;
+	bool m_sorting = false;
 	std::vector<CDeleteData> m_toDelete;
 	std::vector<CDeleteData> m_filteredOut;
 	bool m_applyingDelete;

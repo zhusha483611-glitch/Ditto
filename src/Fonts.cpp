@@ -4,104 +4,51 @@
 
 AppFonts& AppFonts::Inst()
 {
-	static AppFonts fonts;
+	// MFC 的句柄映射属于创建窗口的线程。
+	static thread_local AppFonts fonts;
 	return fonts;
 }
 
-AppFonts::AppFonts()
+const CString& AppFonts::ResolvedFamily()
 {
-	ZeroMemory(&m_lfBody, sizeof(m_lfBody));
-	m_dpi = 96;
-	m_initialized = false;
-}
-
-void AppFonts::Init(UINT dpi, const CString& csFamilyOverride)
-{
-	if (dpi == 0)
-		dpi = 96;
-
-	CString csFamily = ResolveFamily(csFamilyOverride);
-
-	// BuildFont() starts with DeleteObject(), and ApplyToChildren() handed the
-	// raw HFONT to child windows (WM_SETFONT). Rebuilding for unchanged inputs
-	// would leave those windows holding a deleted font, so only rebuild when
-	// the dpi or the resolved family actually changed.
-	if (m_initialized && m_dpi == dpi && m_csFamily == csFamily)
-		return;
-
-	m_dpi = dpi;
-	m_csFamily = csFamily;
-	m_initialized = true;
-
-	BuildFont(m_fonts[Font_Caption], 12, FW_NORMAL);
-	BuildFont(m_fonts[Font_Body], 14, FW_NORMAL, false, true);
-	BuildFont(m_fonts[Font_BodyStrong], 14, FW_SEMIBOLD);
-	BuildFont(m_fonts[Font_Subtitle], 16, FW_NORMAL);
-	BuildFont(m_fonts[Font_Title], 20, FW_NORMAL);
-}
-
-bool AppFonts::EnsureInitialized()
-{
-	if (m_fonts[Font_Body].GetSafeHandle() != NULL)
-		return true;
-
-	HDC hdc = GetDC(NULL);
-	UINT dpi = 96;
-	if (hdc != NULL)
+	const auto& requested = CGetSetOptions::m_Theme.GetTokenSnapshot().fontFamily;
+	if (m_family.IsEmpty() || requested != m_requestedFamily)
 	{
-		dpi = (UINT)GetDeviceCaps(hdc, LOGPIXELSX);
-		ReleaseDC(NULL, hdc);
+		m_requestedFamily = requested;
+		m_family = ResolveFamily(CString(requested.c_str())).Left(LF_FACESIZE - 1);
 	}
-
-	Init(dpi, SnapshotFontFamily());
-	return m_fonts[Font_Body].GetSafeHandle() != NULL;
+	return m_family;
 }
 
-CFont* AppFonts::Get(FontToken token)
+CFont* AppFonts::Get(FontToken token, UINT dpi)
 {
 	if (token < 0 || token >= Font_Count)
 		return NULL;
+	if (dpi == 0)
+		dpi = 96;
 
-	if (m_fonts[Font_Body].GetSafeHandle() == NULL)
-		EnsureInitialized();
-
-	// If only this token failed to build (e.g. GDI exhaustion) fall back to
-	// Body so callers never select an invalid HFONT into a DC.
-	if (m_fonts[token].GetSafeHandle() == NULL && token != Font_Body)
-		return &m_fonts[Font_Body];
-
-	return &m_fonts[token];
+	auto& fonts = m_cache.Get(dpi, ResolvedFamily().GetString()).fonts;
+	if (!fonts[Font_Body].GetSafeHandle())
+		BuildFont(fonts[Font_Body], Font_Body, dpi);
+	if (token != Font_Body && !fonts[token].GetSafeHandle())
+		BuildFont(fonts[token], token, dpi);
+	int slot = ditto::fonts::ResolveFontSlot(token, fonts[Font_Body].GetSafeHandle() != NULL,
+		fonts[token].GetSafeHandle() != NULL);
+	return slot >= 0 ? &fonts[slot] : CFont::FromHandle((HFONT)::GetStockObject(DEFAULT_GUI_FONT));
 }
 
-CString AppFonts::SnapshotFontFamily()
+void AppFonts::BuildFont(CFont& font, FontToken token, UINT dpi)
 {
-	return CString(CGetSetOptions::m_Theme.GetTokenSnapshot().fontFamily.c_str());
-}
-
-bool AppFonts::BuildFont(CFont& font, int size96, int weight, bool underline, bool isBody)
-{
-	font.DeleteObject();
-
-	LOGFONT lf;
-	ZeroMemory(&lf, sizeof(lf));
-	lf.lfHeight = -MulDiv(size96, m_dpi, 96);
-	lf.lfWeight = weight;
-	lf.lfUnderline = underline ? TRUE : FALSE;
+	LOGFONT lf{};
+	lf.lfHeight = ditto::fonts::FontHeight(token, dpi);
+	lf.lfWeight = token == Font_BodyStrong ? FW_SEMIBOLD : FW_NORMAL;
 	lf.lfCharSet = DEFAULT_CHARSET;
 	lf.lfOutPrecision = OUT_TT_PRECIS;
 	lf.lfClipPrecision = CLIP_DEFAULT_PRECIS;
 	lf.lfQuality = CLEARTYPE_QUALITY;
 	lf.lfPitchAndFamily = VARIABLE_PITCH | FF_SWISS;
-	// m_csFamily comes from the theme xml and can be arbitrarily long; copy
-	// with truncation instead of overrunning lfFaceName[LF_FACESIZE].
-	_tcsncpy_s(lf.lfFaceName, LF_FACESIZE, (LPCTSTR)m_csFamily, _TRUNCATE);
-
-	// Font_Body and Font_BodyStrong are both size 14, so the size alone cannot
-	// identify which one BodyLogFont() must expose -- the caller says so.
-	if (isBody)
-		m_lfBody = lf;
-
-	return font.CreateFontIndirect(&lf) ? true : false;
+	_tcsncpy_s(lf.lfFaceName, LF_FACESIZE, (LPCTSTR)m_family, _TRUNCATE);
+	font.CreateFontIndirect(&lf);
 }
 
 // The chosen family must cover the latin and cjk test glyphs with its own
@@ -185,12 +132,12 @@ static BOOL CALLBACK FontEnumProc(HWND hWnd, LPARAM lParam)
 	return TRUE;
 }
 
-void AppFonts::ApplyToChildren(CWnd* pWnd, CFont* pFont)
+void AppFonts::ApplyToChildren(CWnd* pWnd, UINT dpi)
 {
 	if (pWnd == NULL || pWnd->GetSafeHwnd() == NULL)
 		return;
 
-	CFont* font = pFont != NULL ? pFont : Inst().Get(Font_Body);
+	CFont* font = Inst().Get(Font_Body, dpi);
 	if (font == NULL || font->GetSafeHandle() == NULL)
 		return;
 

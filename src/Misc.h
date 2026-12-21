@@ -16,6 +16,7 @@
 
 #define UPDATE_AFTER_PASTE_SELECT_CLIP 0x1
 #define UPDATE_CLIP_DESCRIPTION 0x2
+#define UPDATE_ORDER_QUERY_CHANGED 0x4
 
 #define REMOTE_CLIP_ADD_TO_CLIPBOARD 0x1
 #define REMOTE_CLIP_MANUAL_SEND 0x2
@@ -196,10 +197,6 @@ void OnInitMenuPopupEx(CMenu *pPopupMenu, UINT nIndex, BOOL bSysMenu, CWnd *pWnd
 CString InternetEncode(CString text);
 
 CString GetProcessName(HWND hWnd, DWORD processId = 0);
-
-void DeleteParamFromRTF(CStringA &test, CStringA find, bool searchForTrailingDigits);
-
-bool RemoveRTFSection(CStringA &str, CStringA section);
 
 CString NewGuidString();
 

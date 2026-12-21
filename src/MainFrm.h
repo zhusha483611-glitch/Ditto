@@ -9,6 +9,7 @@
 #include "DittoPopupWindow.h"
 #include "NTray.h"
 #include "EditFrameWnd.h"
+#include "ThemeRefreshPolicy.h"
 
 #define CLOSE_WINDOW_TIMER				1	
 #define HIDE_ICON_TIMER					2
@@ -31,6 +32,8 @@
 #ifndef WM_DWMCOLORIZATIONCOLORCHANGED
 #define WM_DWMCOLORIZATIONCOLORCHANGED 0x0320
 #endif
+
+class COptionsSheet;
 
 class CMainFrame: public CFrameWnd
 {
@@ -77,7 +80,7 @@ public:
     CMainFrmThread m_thread;
 	CDialog *m_pGlobalClips;
 	CDialog *m_pDeleteClips;
-	CPropertySheet *m_pOptions;
+	COptionsSheet *m_pOptions;
 	int m_doubleClickGroupId;
 	DWORD m_doubleClickGroupStartTime;
 	CPowerManager m_PowerManager;
@@ -97,13 +100,19 @@ public:
     bool CloseAllOpenDialogs();
 	void DoTextOnlyPaste();
 	void RefreshShowInTaskBar();
+	void PreviewTheme(const CString& name);
+	void ReloadActiveTheme();
+	void RefreshOpenWindowsTheme();
 
     void ShowEditWnd(CClipIDs &Ids);
     CEditFrameWnd* m_pEditFrameWnd;
 
 
-    // Generated message map functions
 protected:
+	CString m_previewTheme;
+	ditto::theme::ThemeRefreshPolicy::Selection<CString> ActiveTheme() const;
+
+    // Generated message map functions
     //{{AFX_MSG(CMainFrame)
     afx_msg int OnCreate(LPCREATESTRUCT lpCreateStruct);
     afx_msg void OnFirstOption();

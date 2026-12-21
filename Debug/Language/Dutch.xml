@@ -88,7 +88,6 @@
 		<Item English_Text = "Make Last Sticky Clip" ID = "32879">Verankerde Clip Onder</Item>	
 		<Item English_Text = "Remove Sticky Setting" ID = "32880">Verwijder Verankering van Clips</Item>
 		<Item English_Text = "Import/Export" ID = "-1">Importeer/Exporteer</Item>	
-		<Item English_Text = "View as QRCode" ID = "32887">Bekijk als QRCode</Item>	
 		<Item English_Text = "Export Clip(s) to Text File" ID = "32889">Exporteer naar Tekstbestand</Item>	
 		//Added 12/17/16
 		<Item English_Text = "Special Paste" ID = "-1">Speciaal plakken</Item>			
@@ -280,7 +279,6 @@
 		<Item English_Text = "Group Password" ID = "2054">Groep Wachtwoord </Item>	
 		<Item English_Text = "If you are receiving clips from computers where your group password does not match, enter additional network passwords separated by commas" ID = "2055">Voor extra groepwachtwoorden in,  gescheiden door komma's; bij ontvangst van clips van een PC waarvan het groepwachtwoord niet juist is.</Item>	
 		<Item English_Text = "Receive Passwords" ID = "2056">Wachtwoorden ontvangen</Item>
-		<Item English_Text = "If Send All Copies is selected then all copies from this computer will be sent to the other computer.  If that is not selected then it will just be in the right click menu to send a copy to that computer." ID = "2057">Als ''Send all Copies'' geselecteerd is, zullen alle clips van deze computer worden verzonden naar de andere computer. Is dat commando niet geselecteerd, dan staat het alsnog in het rechtermuisklikmenu. </Item>	
 		<Item English_Text = "Log Send Receive Commands" ID = "1042">Overzicht (log) van verzonden en ontvangen opdrachten </Item>	
 		<Item English_Text = "Friends" ID = "-1" PropertyPage = "true">Vrienden</Item>
 			
@@ -291,7 +289,6 @@
 			
 	</Ditto_Options_Friends>
 	<Ditto_Options_Friends_Detail>		
-		<Item English_Text =  "Send All Copies to this friend" ID = "1015">Alle clips verzenden</Item>	
 		<Item English_Text =  "IP/Name" ID = "2052">IP/Naam</Item>	
 		<Item English_Text =  "Description" ID = "2053">Omschrijving</Item>	
 		<Item English_Text =  "Friend Details" ID = "-1">Vriend details</Item>	
@@ -398,7 +395,6 @@
 		
 		//New strings added in 3.17 2-28-10
 		<Item English_Text = "Search" ID = "Search">Zoeken</Item>
-		<Item English_Text = "Send All Copies" ID = "Send_All_Copies">Stuur alle clips</Item>
         <Item English_Text = "IP/Name" ID = "IP_Name">IP/Naam</Item>
         <Item English_Text = "Descriptions" ID = "Descriptions">Omschrijvingen</Item>
 		
@@ -563,7 +559,6 @@
 		<Item English_Text = "Select Left File For Compare" ID = "31">Selecteer linker Bestand om te Vergelijken</Item>
 		<Item English_Text = "Select Right File And Do Compare" ID = "32">Selecteer rechter Bestand en Vergelijk</Item>
 		<Item English_Text = "Export To Text File" ID = "33">Exporteer naar Tekst Bestand</Item>
-		<Item English_Text = "Export To QR Code" ID = "34">Exporteer naar QR Code</Item>
 		<Item English_Text = "Export To Google Translate" ID = "35">Exporteer naar Google Vertaal</Item>
 		<Item English_Text = "Export To Image File" ID = "36">Exporteer naar Foto Bestand</Item>
 		<Item English_Text = "Save Current Clipboard" ID = "37">Bewaar Huidige Klembord</Item>

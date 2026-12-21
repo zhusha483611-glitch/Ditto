@@ -1780,7 +1780,7 @@ CString CGetSetOptions::GetPath(long lPathID)
 		break;
 
 	case PATH_ADDINS:
-		csDir += "Addins\\";		
+		csDir += "Addins\\";
 		break;
 
 	case PATH_REMOTE_FILES:
@@ -3002,7 +3002,7 @@ void CGetSetOptions::SetTempDragFileName(CString val)
 
 BOOL CGetSetOptions::GetRefreshViewAfterPasting()
 {
-	return GetProfileLong("RefreshViewAfterPasting", FALSE);
+	return GetProfileLong("RefreshViewAfterPasting", TRUE);
 }
 
 void CGetSetOptions::SetRefreshViewAfterPasting(BOOL val)

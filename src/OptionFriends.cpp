@@ -33,10 +33,6 @@ COptionFriends::COptionFriends() : CFluentPropertyPage(COptionFriends::IDD)
 	//}}AFX_DATA_INIT
 }
 
-COptionFriends::~COptionFriends()
-{
-}
-
 void COptionFriends::DoDataExchange(CDataExchange* pDX)
 {
 	CFluentPropertyPage::DoDataExchange(pDX);
@@ -67,8 +63,6 @@ BOOL COptionFriends::OnInitDialog()
 {
 	CFluentPropertyPage::OnInitDialog();
 
-	m_pParent = (COptionsSheet *)GetParent();
-	
 	m_List.SetExtendedStyle(LVS_EX_FULLROWSELECT);
 	InitListCtrlCols();
 
@@ -102,16 +96,11 @@ BOOL COptionFriends::OnApply()
 	CSendClients client;
 	for (int i = 0; i < MAX_SEND_CLIENTS; i++)
 	{
-		if(m_List.GetItemText(i, 1) == "X")
-			client.bSendAll = TRUE;
-		else
-			client.bSendAll = FALSE;
-
-		client.csIP = m_List.GetItemText(i, 2);
+		client.csIP = m_List.GetItemText(i, 1);
 		if(client.csIP == EMPTRY_STRING)
 			client.csIP = "";
 		
-		client.csDescription = m_List.GetItemText(i, 3);
+		client.csDescription = m_List.GetItemText(i, 2);
 		if(client.csDescription == EMPTRY_STRING)
 			client.csDescription = "";
 
@@ -128,8 +117,6 @@ BOOL COptionFriends::OnApply()
 
 	CGetSetOptions::SetListToPutOnClipboard(m_PlaceOnClipboard);
 	CGetSetOptions::SetNetworkPassword(m_csPassword);
-	CGetSetOptions::GetClientSendCount();
-
 	CGetSetOptions::SetExtraNetworkPassword(m_csAdditionalPasswords);
 	//get get to refill the array extra passwords
 	CGetSetOptions::GetExtraNetworkPassword(true);
@@ -152,9 +139,8 @@ void COptionFriends::InitListCtrlCols()
 	// Insert some columns
 	m_List.InsertColumn(0, _T(""), LVCFMT_LEFT, 25);
 
-	m_List.InsertColumn(1, theApp.m_Language.GetString("Send_All_Copies", "Send All Copies"), LVCFMT_LEFT, 90);
-	m_List.InsertColumn(2, theApp.m_Language.GetString("IP_Name", "IP/Name"), LVCFMT_LEFT, 135);
-	m_List.InsertColumn(3, theApp.m_Language.GetString("Descriptions", "Descriptions"), LVCFMT_LEFT, 157);
+	m_List.InsertColumn(1, theApp.m_Language.GetString("IP_Name", "IP/Name"), LVCFMT_LEFT, 135);
+	m_List.InsertColumn(2, theApp.m_Language.GetString("Descriptions", "Descriptions"), LVCFMT_LEFT, 157);
 }
 
 void COptionFriends::InsertItems()
@@ -181,22 +167,13 @@ void COptionFriends::InsertItems()
 		m_List.InsertItem(&lvi);
 
 //-------------------------------------------------------------------
-		if(CGetSetOptions::m_SendClients[i].bSendAll)
-			strItem = "X";
-		else
-			strItem = EMPTRY_STRING;
-
-		m_List.SetItemText(i, 1, strItem);
-
-//-------------------------------------------------------------------
-
 		strItem = CGetSetOptions::m_SendClients[i].csIP;
 		if(CGetSetOptions::m_SendClients[i].csIP.GetLength() <= 0)
 		{
 			strItem = EMPTRY_STRING;
 		}
 
-		m_List.SetItemText(i, 2, strItem);
+		m_List.SetItemText(i, 1, strItem);
 
 //-------------------------------------------------------------------
 
@@ -206,7 +183,7 @@ void COptionFriends::InsertItems()
 			strItem = EMPTRY_STRING;
 		}
 		
-		m_List.SetItemText(i, 3, strItem);
+		m_List.SetItemText(i, 2, strItem);
 	}
 }
 
@@ -229,29 +206,17 @@ BOOL COptionFriends::EditItem(int nItem)
 
 	CFriendDetails dlg(this);
 
-	if(m_List.GetItemText(nItem, 1) == "X")
-		dlg.m_checkSendAll = TRUE;
-	else
-		dlg.m_checkSendAll = FALSE;
-
-	dlg.m_csIP = m_List.GetItemText(nItem, 2);
+	dlg.m_csIP = m_List.GetItemText(nItem, 1);
 	if(dlg.m_csIP == EMPTRY_STRING)
 		dlg.m_csIP = "";
-	dlg.m_csDescription = m_List.GetItemText(nItem, 3);
+	dlg.m_csDescription = m_List.GetItemText(nItem, 2);
 	if(dlg.m_csDescription == EMPTRY_STRING)
 		dlg.m_csDescription = "";
 
 	if(dlg.DoModal() == IDOK)
 	{
-		if(dlg.m_checkSendAll)
-		{
-			m_List.SetItemText(nItem, 1, _T("X"));
-		}
-		else
-			m_List.SetItemText(nItem, 1, _T(""));
-
-		m_List.SetItemText(nItem, 2, dlg.m_csIP);
-		m_List.SetItemText(nItem, 3, dlg.m_csDescription);
+		m_List.SetItemText(nItem, 1, dlg.m_csIP);
+		m_List.SetItemText(nItem, 2, dlg.m_csDescription);
 
 		return TRUE;
 	}
@@ -271,9 +236,8 @@ void COptionFriends::OnKeydownList(NMHDR* pNMHDR, LRESULT* pResult)
 			if(pos)
 			{
 				int nItem = m_List.GetNextSelectedItem(pos);
-				m_List.SetItemText(nItem, 1, _T(EMPTRY_STRING));
 				m_List.SetItemText(nItem, 2, _T(EMPTRY_STRING));
-				m_List.SetItemText(nItem, 3, _T(EMPTRY_STRING));
+				m_List.SetItemText(nItem, 1, _T(EMPTRY_STRING));
 			}
 		}
 		break;

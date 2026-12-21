@@ -628,7 +628,7 @@ void CMainFrame::DoFirstTenPositionsPaste(int nPos)
 			csSort = "Main.bIsGroup ASC, "
 				"Main.stickyClipGroupOrder DESC, "
 				"Main.clipGroupOrder DESC";
-			
+
 			if (theApp.m_GroupID >= 0)
 			{
 				strFilter.Format(_T("Main.lParentID = %d"), theApp.m_GroupID);
